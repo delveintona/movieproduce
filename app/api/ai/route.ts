@@ -30,7 +30,7 @@ ${p.text}`,
 - place: 촬영 장소
 - dn: 낮이면 "D", 밤이면 "N"
 - ie: 실내 "I", 실외 "E"
-- summary: 그 씬에서 일어나는 일 한 줄 (예: "안개가 깔린 늪을 떠나는 정우")
+- summary: 그 씬에서 일어나는 일 한 줄 (예: "다리를 건너 마을을 떠나는 주인공")
 - cast: 등장 인물 이름 목록
 - props: 필요한 소품·의상 (짧게)
 - cuts: 컷 목록. cut_no (1, 2, 3 또는 1A), description (화면 내용 한 줄), shot (FS/MS/BS/CU/KS/INS 등, 모르면 빈 문자열)

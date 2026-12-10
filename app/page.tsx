@@ -84,8 +84,8 @@ export default function Home() {
         <section className="newproj" aria-labelledby="h-new">
           <h2 id="h-new">새 작품 만들기</h2>
           <form onSubmit={create} className="newproj__form">
-            <Field label="작품 이름"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 늪에 비친 새" autoFocus /></Field>
-            <Field label="감독"><input className="input" value={director} onChange={(e) => setDirector(e.target.value)} placeholder="이름" /></Field>
+            <Field label="작품 이름"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="작품명" autoFocus /></Field>
+            <Field label="감독"><input className="input" value={director} onChange={(e) => setDirector(e.target.value)} placeholder="감독 이름" /></Field>
             <Field label="비밀번호" hint="팀원이 첫 화면에서 들어올 때 써요. 4자 이상"><input className="input" type="password" autoComplete="new-password" value={newPw} onChange={(e) => setNewPw(e.target.value)} /></Field>
             <div className="newproj__actions">
               <button className="btn btn--primary" disabled={busy}>{busy ? "만드는 중" : "작품 만들기"}</button>

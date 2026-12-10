@@ -104,22 +104,22 @@ export default function Cuts() {
 
       <Drawer open={pasting} title="시나리오, 콘티, 샷리스트 붙여넣기" onClose={() => setPasting(false)}>
         <p className="muted">글을 그대로 붙여 넣으면 AI가 씬과 컷으로 나눠 넣어요. 넣은 뒤에 얼마든지 고칠 수 있어요.</p>
-        <textarea className="input textarea" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={"S#15 우포출렁다리 / 낮\n정우, 안개가 깔린 늪을 떠난다.\n1. 다리 위 정우 FS\n2. 배낭 CU"} />
+        <textarea className="input textarea" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={"씬 번호 / 장소 / 낮·밤\n씬 내용\n1. 컷 내용\n2. 컷 내용"} />
         <div className="btnrow"><button className="btn btn--primary" onClick={runAI} disabled={busy}>{busy ? "AI가 나누는 중" : "씬·컷으로 나누기"}</button></div>
       </Drawer>
 
       <Drawer open={adding} title={editId ? "씬 고치기" : "씬 추가"} onClose={() => { setAdding(false); setEditId(null); }}>
         <form onSubmit={saveScene} className="grid-form">
           <Field label="씬 번호"><input className="input mono" value={form.scene_no} onChange={(e) => setForm({ ...form, scene_no: e.target.value })} placeholder="15" autoFocus /></Field>
-          <Field label="장소"><input className="input" value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} placeholder="우포출렁다리" list="cut-locs" /></Field>
+          <Field label="장소"><input className="input" value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} placeholder="장소" list="cut-locs" /></Field>
           <Field label="낮/밤">
             <div className="seg"><button type="button" aria-pressed={form.dn === "D"} onClick={() => setForm({ ...form, dn: "D" })}>낮</button><button type="button" aria-pressed={form.dn === "N"} onClick={() => setForm({ ...form, dn: "N" })}>밤</button></div>
           </Field>
           <Field label="실내/실외">
             <div className="seg"><button type="button" aria-pressed={form.ie === "I"} onClick={() => setForm({ ...form, ie: "I" })}>실내</button><button type="button" aria-pressed={form.ie === "E"} onClick={() => setForm({ ...form, ie: "E" })}>실외</button></div>
           </Field>
-          <Field label="내용 한 줄" wide><input className="input" value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} placeholder="안개가 깔린 늪을 떠나는 정우" /></Field>
-          <Field label="나오는 인물" hint="쉼표로 나눠 주세요"><input className="input" value={form.cast} onChange={(e) => setForm({ ...form, cast: e.target.value })} placeholder="정우, 서연" /></Field>
+          <Field label="내용 한 줄" wide><input className="input" value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} placeholder="이 씬에서 일어나는 일" /></Field>
+          <Field label="나오는 인물" hint="쉼표로 나눠 주세요"><input className="input" value={form.cast} onChange={(e) => setForm({ ...form, cast: e.target.value })} placeholder="인물 이름, 인물 이름" /></Field>
           <Field label="소품·의상"><input className="input" value={form.props} onChange={(e) => setForm({ ...form, props: e.target.value })} placeholder="주황 배낭, 스코프" /></Field>
           <div className="field--wide btnrow"><button className="btn btn--primary">{editId ? "고친 내용 저장" : "씬 넣기"}</button></div>
         </form>

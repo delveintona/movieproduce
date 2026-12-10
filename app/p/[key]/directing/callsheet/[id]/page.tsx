@@ -234,11 +234,11 @@ export default function CallSheetEditor() {
               <Field label="날짜" hint="일출·일몰은 날짜를 바꾸면 자동으로 채워져요"><input className="input" type="date" value={day.date || ""} onChange={(e) => onDate(e.target.value)} /></Field>
               <Field label="스태프 콜타임"><input className="input mono" type="time" value={d.call_time || ""} onChange={(e) => patch({ call_time: e.target.value })} /></Field>
               <Field label="첫 촬영 시작"><input className="input mono" type="time" value={d.shoot_start || ""} onChange={(e) => patch({ shoot_start: e.target.value })} /></Field>
-              <Field label="집합 장소" wide hint="로케이션에 있는 곳을 고르면 주소와 주차장이 같이 채워져요"><input className="input" value={d.assembly || ""} onChange={(e) => pickAssembly(e.target.value)} placeholder="예: 우포출렁다리" list="loc-names" /></Field>
-              <Field label="집합 주소" wide><input className="input" value={d.assembly_address || ""} onChange={(e) => patch({ assembly_address: e.target.value })} placeholder="예: 경남 창녕군 이방면 옥천리 755-3" /></Field>
+              <Field label="집합 장소" wide hint="로케이션에 있는 곳을 고르면 주소와 주차장이 같이 채워져요"><input className="input" value={d.assembly || ""} onChange={(e) => pickAssembly(e.target.value)} placeholder="집합 장소" list="loc-names" /></Field>
+              <Field label="집합 주소" wide><input className="input" value={d.assembly_address || ""} onChange={(e) => patch({ assembly_address: e.target.value })} placeholder="주소" /></Field>
               <Field label="주차" wide>
                 <div className="inline-input">
-                  <input className="input" value={d.parking || ""} onChange={(e) => patch({ parking: e.target.value })} placeholder="예: 우포늪 생태관 주차장 (350m, 걸어서 5분)" />
+                  <input className="input" value={d.parking || ""} onChange={(e) => patch({ parking: e.target.value })} placeholder="주차장 이름" />
                   <button type="button" className="btn btn--sm" onClick={fillParking} disabled={parkBusy || !(d.assembly || d.assembly_address)}><Icon name="car" size={16} /> {parkBusy ? "찾는 중" : "근처 주차장 넣기"}</button>
                 </div>
               </Field>
@@ -397,7 +397,7 @@ export default function CallSheetEditor() {
             <h2 id="s6"><span className="step mono">6</span> 준비사항과 공지</h2>
             <div className="grid-form">
               <Field label="미술·소품·의상" wide hint="씬마다 적어 둔 소품이 자동으로 들어가요">
-                <textarea className="input textarea" rows={5} value={d.prep || ""} onChange={(e) => patch({ prep: e.target.value })} placeholder={"#15 정우 주황 배낭\n#16 서연가방, 스코프"} />
+                <textarea className="input textarea" rows={5} value={d.prep || ""} onChange={(e) => patch({ prep: e.target.value })} placeholder={"#씬번호 준비물, 준비물"} />
               </Field>
               <div className="field--wide"><button className="btn btn--quiet" onClick={aiPrep} disabled={!!aiBusy}><Icon name="wand" size={18} /> {aiBusy === "prep" ? "AI가 정리하는 중" : "AI로 준비물 정리"}</button></div>
               <Field label="기타" wide><textarea className="input textarea" rows={2} value={d.etc || ""} onChange={(e) => patch({ etc: e.target.value })} placeholder="#15, 12-3 연무기" /></Field>

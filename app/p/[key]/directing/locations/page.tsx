@@ -129,17 +129,17 @@ export default function Locations() {
       </div>
 
       <Drawer open={paste} title="헌팅 메모 붙여넣기" onClose={() => setPaste(false)}>
-        <textarea className="input textarea" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={"대대제방 - 창녕군 이방면 ... 주차 가능, 화장실 없음, 관리인 김OO 010-...."} />
+        <textarea className="input textarea" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={"장소 이름, 주소, 주차, 화장실, 담당자 연락처"} />
         <div className="btnrow"><button className="btn btn--primary" onClick={importText} disabled={busy}>{busy ? "정리하는 중" : "장소로 넣기"}</button></div>
       </Drawer>
 
       <Drawer open={open} title={editId ? "장소 고치기" : "장소 추가"} onClose={() => { setOpen(false); setEditId(null); }}>
         <form onSubmit={save} className="grid-form">
-          <Field label="장소 이름"><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="아카시아 숲" autoFocus /></Field>
+          <Field label="장소 이름"><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="장소 이름" autoFocus /></Field>
           <Field label="상태">
             <div className="seg">{STATUSES.map((s) => <button type="button" key={s} aria-pressed={form.status === s} onClick={() => setForm({ ...form, status: s })}>{s}</button>)}</div>
           </Field>
-          <Field label="주소" wide><input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="경남 창녕군 이방면 옥천리 755-3" /></Field>
+          <Field label="주소" wide><input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder="주소" /></Field>
           <Field label="담당자"><input className="input" value={form.contact_name} onChange={(e) => setForm({ ...form, contact_name: e.target.value })} /></Field>
           <Field label="담당자 번호"><input className="input mono" type="tel" value={form.contact_phone} onChange={(e) => setForm({ ...form, contact_phone: e.target.value })} /></Field>
           <Field label="주차"><input className="input" value={form.parking} onChange={(e) => setForm({ ...form, parking: e.target.value })} placeholder="승합차 3대 가능" /></Field>

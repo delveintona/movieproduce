@@ -76,7 +76,7 @@ export default function Contacts() {
 
       <Drawer open={paste} title="연락처 글 붙여넣기" onClose={() => setPaste(false)}>
         <p className="muted">스태프 리스트, 단톡방 공지, 엑셀에서 복사한 글을 그대로 붙여 넣으세요. 이름, 직책, 번호를 나눠 넣어요.</p>
-        <textarea className="input textarea" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder={"감독 이기환 010-0000-0000\nDOP 신윤 010-0000-0000\n김민식 (정우 역) 010-0000-0000"} />
+        <textarea className="input textarea" rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder={"이름 직책 전화번호\n이름 직책 전화번호"} />
         <div className="btnrow"><button className="btn btn--primary" onClick={importText} disabled={busy}>{busy ? "나누는 중" : "연락처로 넣기"}</button></div>
       </Drawer>
 
@@ -88,7 +88,7 @@ export default function Contacts() {
           </Field>
           <Field label={form.dept === "배우" ? "배역" : "직책"}>
             {form.dept === "배우"
-              ? <input className="input" value={form.character} onChange={(e) => setForm({ ...form, character: e.target.value })} placeholder="정우" />
+              ? <input className="input" value={form.character} onChange={(e) => setForm({ ...form, character: e.target.value })} placeholder="배역 이름" />
               : <input className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} placeholder="조감독, 1ST AC" />}
           </Field>
           <Field label="전화번호"><input className="input mono" type="tel" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="010-0000-0000" /></Field>
