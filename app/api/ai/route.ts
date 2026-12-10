@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { callGemini, type GeminiPart } from "@/lib/gemini";
+import { callGroq } from "@/lib/groq";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 const S = (type: string, extra: any = {}) => ({ type, ...extra });
 const obj = (properties: Record<string, any>, required: string[] = []) => ({ type: "OBJECT", properties, required });
@@ -107,24 +109,97 @@ ${JSON.stringify(p.scenes)}`,
   },
 };
 
-export async function POST(req: Request) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return NextResponse.json({ error: "AI 키가 아직 설정되지 않았어요. 관리자에게 GEMINI_API_KEY를 요청하세요." }, { status: 503 });
-  let body: any;
-  try { body = await req.json(); } catch { return NextResponse.json({ error: "잘못된 요청" }, { status: 400 }); }
-  const t = TASKS[body?.task];
-  if (!t) return NextResponse.json({ error: "모르는 작업" }, { status: 400 });
-  const text = t.prompt(body.payload || {});
-  if (text.length > 60000) return NextResponse.json({ error: "글이 너무 길어요. 나눠서 붙여 넣어 주세요." }, { status: 413 });
+const LIGHT = ["contacts", "locations", "prep"];
+/** Tasks whose input can be read piece by piece and whose answers simply add up. */
+const SPLITTABLE = ["command", "cuts", "contacts", "locations"];
+const PIECE = 4500; // characters per piece: keeps one request inside the free plan's 8K tokens a minute
+const MAX_TEXT = 60000;
 
-  const files: { mime: string; data: string; name?: string }[] = Array.isArray(body.payload?.files) ? body.payload.files.slice(0, 5) : [];
-  const parts: GeminiPart[] = [{ text }, ...files.filter((f) => f?.data && f?.mime).map((f) => ({ inline_data: { mime_type: f.mime, data: f.data } }))];
-  const tier = ["contacts", "locations", "prep"].includes(body.task) && !files.length ? "light" : "heavy";
-  const r = await callGemini(key, parts, { schema: t.schema, tier });
-  if (r.error) return NextResponse.json({ error: r.error }, { status: 502 });
-  try {
-    return NextResponse.json({ data: JSON.parse(r.text!) });
-  } catch {
-    return NextResponse.json({ error: "AI 답을 읽지 못했어요. 다시 시도해 주세요." }, { status: 502 });
+/** Cuts long text at scene headings first, then at line breaks. */
+function splitText(s: string, size = PIECE): string[] {
+  if (s.length <= size) return [s];
+  const blocks = s.split(/(?=\n\s*(?:S\s*#|#\s*\d|씬\s*\d|\d+\s*\.\s*(?:INT|EXT|내부|외부|실내|실외)))/i)
+    .flatMap((b) => (b.length > size ? b.split(/(?<=\n)/) : [b]));
+  const out: string[] = [];
+  let cur = "";
+  for (const b of blocks) {
+    if (cur && cur.length + b.length > size) { out.push(cur); cur = ""; }
+    cur += b;
+    while (cur.length > size) { out.push(cur.slice(0, size)); cur = cur.slice(size); }
   }
+  if (cur.trim()) out.push(cur);
+  return out;
+}
+
+/** Text PDFs become plain text (Groq can read them); scanned ones come back empty and go to Gemini as images. */
+async function pdfText(b64: string) {
+  try {
+    const { extractText, getDocumentProxy } = await import("unpdf");
+    const pdf = await getDocumentProxy(new Uint8Array(Buffer.from(b64, "base64")));
+    const { text } = await extractText(pdf, { mergePages: true });
+    return (Array.isArray(text) ? text.join("\n") : text).trim();
+  } catch { return ""; }
+}
+
+const fail = (error: string, status = 502) => NextResponse.json({ error }, { status });
+
+export async function POST(req: Request) {
+  const groqKey = process.env.GROQ_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!groqKey && !geminiKey) return fail("AI 키가 아직 설정되지 않았어요. 관리자에게 GROQ_API_KEY를 요청하세요.", 503);
+  let body: any;
+  try { body = await req.json(); } catch { return fail("잘못된 요청", 400); }
+  const t = TASKS[body?.task];
+  if (!t) return fail("모르는 작업", 400);
+  const payload = { ...(body.payload || {}) };
+  const tier = LIGHT.includes(body.task) ? "light" : "heavy";
+  const deadline = Date.now() + 280_000;
+
+  // Files: PDFs with real text join the text; photos and scanned PDFs need a model that can see.
+  const files: { mime: string; data: string; name?: string }[] = (Array.isArray(payload.files) ? payload.files.slice(0, 5) : []).filter((f: any) => f?.data && f?.mime);
+  delete payload.files;
+  const visual: typeof files = [];
+  for (const f of files) {
+    if (f.mime === "application/pdf") {
+      const txt = await pdfText(f.data);
+      if (txt.length >= 80) { payload.text = `${payload.text || ""}\n\n[첨부: ${f.name || "PDF"}]\n${txt}`; continue; }
+    }
+    visual.push(f);
+  }
+  if (String(payload.text || "").length > MAX_TEXT) return fail("글이 너무 길어요. 대본은 30~40쪽씩 나눠서 올려 주세요.", 413);
+
+  // Pictures: Gemini reads them along with the text.
+  if (visual.length) {
+    if (!geminiKey) return fail("사진이나 스캔한 PDF는 아직 읽을 수 없어요. 글자로 된 PDF나 텍스트로 올려 주세요.", 415);
+    const parts: GeminiPart[] = [{ text: t.prompt(payload) }, ...visual.map((f) => ({ inline_data: { mime_type: f.mime, data: f.data } }))];
+    const r = await callGemini(geminiKey, parts, { schema: t.schema, tier: "heavy" });
+    if (r.error) return fail(r.error);
+    try { return NextResponse.json({ data: JSON.parse(r.text!) }); } catch { return fail("AI 답을 읽지 못했어요. 다시 시도해 주세요."); }
+  }
+
+  // Text: Groq, piece by piece when it is long.
+  if (groqKey) {
+    const pieces = SPLITTABLE.includes(body.task) ? splitText(String(payload.text || "")) : [String(payload.text || "")];
+    const results: any[] = [];
+    let failed = 0, lastErr = "";
+    for (const piece of pieces) {
+      const r = await callGroq(groqKey, t.prompt({ ...payload, text: piece }), { schema: t.schema, tier, deadline });
+      if (r.error) { failed++; lastErr = r.error; if (r.status === 401 || r.status === 403) break; continue; }
+      results.push(r.data);
+    }
+    if (results.length) {
+      if (pieces.length === 1) return NextResponse.json({ data: results[0] });
+      const note = failed ? ` 글이 길어 ${pieces.length}번에 나눠 읽었는데, 그중 ${failed}번은 읽지 못했어요. 빠진 부분은 다시 올려 주세요.` : ` 글이 길어 ${pieces.length}번에 나눠 읽었어요.`;
+      if (body.task === "command") {
+        return NextResponse.json({ data: { reply: (results.map((x) => x?.reply).find(Boolean) || "정리했어요.") + note, actions: results.flatMap((x) => (Array.isArray(x?.actions) ? x.actions : [])) } });
+      }
+      return NextResponse.json({ data: results.flatMap((x) => (Array.isArray(x) ? x : [x])), note });
+    }
+    if (!geminiKey) return fail(lastErr || "AI가 응답하지 않았어요.");
+  }
+
+  // Last resort: Gemini for text.
+  const r = await callGemini(geminiKey!, [{ text: t.prompt(payload) }], { schema: t.schema, tier });
+  if (r.error) return fail(r.error);
+  try { return NextResponse.json({ data: JSON.parse(r.text!) }); } catch { return fail("AI 답을 읽지 못했어요. 다시 시도해 주세요."); }
 }

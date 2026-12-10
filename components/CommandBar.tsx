@@ -209,7 +209,7 @@ export function CommandBar() {
           {turns.map((t) => (
             <div key={t.id} className="cmd__turn">
               <p className="cmd__me">{t.text}{t.files?.length ? <span className="cmd__mefiles"><Icon name="clip" size={14} /> {t.files.join(", ")}</span> : null}</p>
-              {t.state === "busy" && <p className="muted">{t.files?.length ? "파일을 읽고 정리하는 중" : "정리하는 중"}</p>}
+              {t.state === "busy" && <p className="muted">{t.files?.length ? "파일을 읽고 정리하는 중이에요. 긴 대본은 1~2분 걸려요." : "정리하는 중"}</p>}
               {t.reply && <p>{t.reply}</p>}
               {t.plan && (t.state === "review" || t.state === "saving") && (
                 <div className="plan">
