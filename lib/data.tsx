@@ -19,7 +19,7 @@ export function ProjectProvider({ accessKey, children, fallback }: { accessKey: 
     if (error) return setState("error");
     if (!data) return setState("missing");
     setProject(data as Project);
-    rememberProject(accessKey, data.name);
+    rememberProject(accessKey, data.name, data.id);
     setState("ok");
   }, [db, accessKey]);
 
@@ -29,7 +29,7 @@ export function ProjectProvider({ accessKey, children, fallback }: { accessKey: 
     if (!project) return;
     await db.from("projects").update({ name }).eq("id", project.id);
     setProject({ ...project, name });
-    rememberProject(accessKey, name);
+    rememberProject(accessKey, name, project.id);
   };
 
   if (state !== "ok" || !project) return <>{fallback(state === "ok" ? "loading" : state, load)}</>;
