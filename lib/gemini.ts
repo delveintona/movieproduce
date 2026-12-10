@@ -20,7 +20,11 @@ export async function callGemini(key: string, parts: GeminiPart[], opts: { schem
   const chain = tier === "light" ? [...MODELS.light, ...MODELS.heavy] : [...MODELS.heavy, ...MODELS.light];
   const models = [...new Set([working[tier], ...chain].filter(Boolean) as string[])];
   let last = { status: 0, msg: "" };
-  for (const model of models) {
+  const tries = models.flatMap((m) => [m, m]); // each model gets one quick retry: Google's 503s are usually momentary
+  for (let i = 0; i < tries.length; i++) {
+    const model = tries[i];
+    if (i % 2 === 1 && last.status !== 503) continue;
+    if (i % 2 === 1) await new Promise((r) => setTimeout(r, 1200));
     let res: Response;
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -49,5 +53,8 @@ export async function callGemini(key: string, parts: GeminiPart[], opts: { schem
     // A bad key will fail on every model; stop there.
     if (res.status === 401 || res.status === 403) break;
   }
-  return { error: last.status === 429 ? "AI 사용량이 잠시 찼어요. 1분 뒤 다시 해 주세요." : "AI가 응답하지 않았어요. 다시 시도해 주세요.", status: last.status };
+  const error = last.status === 429 ? "AI 사용량이 찼어요. 잠시 뒤 다시 해 주세요."
+    : last.status === 503 ? "AI 서버가 지금 붐벼요. 1분쯤 뒤 다시 해 주세요."
+    : "AI가 응답하지 않았어요. 다시 시도해 주세요.";
+  return { error, status: last.status };
 }
