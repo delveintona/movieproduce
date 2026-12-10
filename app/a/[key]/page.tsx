@@ -6,11 +6,12 @@ import type { CastCall, Row } from "@/lib/types";
 import { koDate, shortDate, today } from "@/lib/schedule";
 import { BUCKET } from "@/lib/files";
 import { distanceLabel } from "@/lib/parking";
+import { propNames } from "@/lib/props";
 import { Empty, ErrorBox, Skeleton } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 
-type Day = { day_no: number; date: string | null; status: string; title?: string; call_time?: string; assembly?: string; assembly_address?: string; parking?: string; notice?: string; prep?: string; rows?: Row[]; cast?: CastCall[] };
+type Day = { day_no: number; date: string | null; status: string; title?: string; call_time?: string; assembly?: string; assembly_address?: string; parking?: string; notice?: string; prep?: string; props_list?: string; rows?: Row[]; cast?: CastCall[] };
 type Spot = { name: string; address?: string; distance?: number };
 type Person = { name: string; dept: string; role?: string; character?: string };
 type View = {
@@ -63,7 +64,9 @@ export default function PersonalPage() {
   if (state === "missing" || !v) return <main className="page"><Empty title="이 링크로는 작품을 찾을 수 없어요" body="연출팀에게 개인용 링크를 다시 받아 주세요." /></main>;
 
   const actor = me?.dept === "배우";
-  /** The sound mixer only gets call times and locations, as the directing team asked: no stay, notes or props. */
+  /** The directing team sees the whole prep memo; everyone else only which props there are. */
+  const director = me?.dept === "연출부";
+  /** The sound mixer only gets call times and locations, as the directing team asked: no stay or notes. */
   const brief = me?.dept === "동시녹음";
   const hidesStay = (t?: string) => !!t && /호텔|숙소|숙박/.test(t);
   const isMine = (names: string[] = []) => !!me && actor && names.some((n) => n === me.name || (!!me.character && n === me.character));
@@ -131,7 +134,8 @@ export default function PersonalPage() {
                     const places = placesOf(d);
                     const scenes = (d.rows || []).filter((r) => r.type === "scene" && (!actor || isMine(r.cast)));
                     const mineProps = actor ? scenes.map((r) => { const p = sceneOf(r.scene_no)?.props; return p ? `S#${r.scene_no} ${p}` : ""; }).filter(Boolean) : [];
-                    const props = brief ? "" : [...mineProps, d.prep || ""].filter(Boolean).join("\n");
+                    const dayProps = director ? d.prep || "" : d.props_list?.trim() || propNames(d.prep);
+                    const props = director ? [...mineProps, dayProps].filter(Boolean).join("\n") : propNames([...mineProps.map((m) => m.replace(/^S#\S+\s*/, "")), dayProps].join(", "));
                     const assembly = brief && hidesStay(d.assembly) ? "" : d.assembly;
                     return (
                       <li key={d.day_no} className="pday">
@@ -155,7 +159,7 @@ export default function PersonalPage() {
                             {scenes.map((r) => <li key={r.id} className={isMine(r.cast) ? "is-mine" : ""}><span className="mono">{r.start}</span><span className="strong">S#{r.scene_no}</span><span>{r.text}</span></li>)}
                           </ul>
                         )}
-                        {props && <div className="pday__prep"><span className="strong">소품</span><p>{props}</p></div>}
+                        {props && <div className="pday__prep"><span className="strong">{director ? "준비할 것" : "소품"}</span><p>{props}</p></div>}
                         {d.notice && !brief && <p className="draftnote">{d.notice}</p>}
                       </li>
                     );

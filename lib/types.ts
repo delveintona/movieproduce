@@ -39,7 +39,7 @@ export type DayData = {
   scene_ids?: string[];
   rows?: Row[]; cast?: CastCall[];
   staff_ids?: string[];
-  prep?: string; etc?: string; place_info?: string; notice?: string;
+  prep?: string; props_list?: string; etc?: string; place_info?: string; notice?: string;
   rules?: { perCut: number; move: number; setup: number };
 };
 

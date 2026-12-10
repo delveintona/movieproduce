@@ -10,6 +10,7 @@ import { printDoc, type Orient } from "@/lib/print";
 import { Comments } from "@/components/Comments";
 import { Confirm, copyText, Empty, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { propNames } from "@/lib/props";
 import { findParking, orderedSpots, parkingLine, type ParkingSpot } from "@/lib/parking";
 const parkText = (spots?: ParkingSpot[] | null) => { const o = orderedSpots(spots); return (o[0]?.chosen ? o.slice(0, 1) : o.slice(0, 2)).map(parkingLine).join(" / "); };
 
@@ -398,6 +399,9 @@ export default function CallSheetEditor() {
             <div className="grid-form">
               <Field label="미술·소품·의상" wide hint="씬마다 적어 둔 소품이 자동으로 들어가요">
                 <textarea className="input textarea" rows={5} value={d.prep || ""} onChange={(e) => patch({ prep: e.target.value })} placeholder={"#씬번호 준비물, 준비물"} />
+              </Field>
+              <Field label="팀원에게 보일 소품" wide hint="개인용 링크에서 배우·촬영팀·동시녹음은 물건 이름만 봐요. 비워 두면 위 메모에서 이름만 뽑아요">
+                <input className="input" value={d.props_list || ""} onChange={(e) => patch({ props_list: e.target.value })} placeholder={propNames(d.prep) || "소품 이름, 소품 이름"} />
               </Field>
               <div className="field--wide"><button className="btn btn--quiet" onClick={aiPrep} disabled={!!aiBusy}><Icon name="wand" size={18} /> {aiBusy === "prep" ? "AI가 정리하는 중" : "AI로 준비물 정리"}</button></div>
               <Field label="기타" wide><textarea className="input textarea" rows={2} value={d.etc || ""} onChange={(e) => patch({ etc: e.target.value })} placeholder="#15, 12-3 연무기" /></Field>
