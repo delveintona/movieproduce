@@ -591,3 +591,19 @@ select.input { padding-right: var(--space-xl); }
 .ask__opt:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; transition: none; }
 .ask .input--sm { min-height: 36px; font-size: var(--text-sm); }
 .plan + .plan { margin-top: var(--space-xs); }
+
+/* Personal link: one card per shoot day, then locations */
+.whoback { margin: 0 0 var(--space-xs) calc(-1 * var(--space-xs)); justify-self: start; }
+.pdays, .plocs { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-sm); }
+.pday { display: grid; gap: var(--space-sm); padding: var(--space-md); border-radius: var(--radius-card); background: var(--color-paper-2); border: 1px solid var(--color-rule); }
+.pday__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); flex-wrap: wrap; }
+.pday__top h3 { margin: 0; font-size: var(--text-lg); }
+.pday__call { display: flex; align-items: baseline; gap: var(--space-sm); flex-wrap: wrap; }
+.pday__line { display: flex; align-items: center; gap: var(--space-xs); margin: 0; flex-wrap: wrap; }
+.pday__line > span { flex: 1 1 12em; min-width: 0; }
+.pday__prep { display: grid; gap: 2px; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-input); background: var(--color-paper); }
+.pday__prep p { margin: 0; white-space: pre-line; }
+.ploc { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-card); border: 1px solid var(--color-rule); background: var(--color-paper); }
+.ploc__main { display: grid; gap: 2px; min-width: 0; }
+.ploc__main > * { overflow-wrap: anywhere; }
+.ploc__park { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); color: var(--color-ink-2); }

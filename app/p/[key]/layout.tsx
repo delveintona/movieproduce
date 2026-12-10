@@ -8,7 +8,7 @@ import { copyText, ErrorBox, Skeleton } from "@/components/ui";
 function Bar() {
   const { project, key, base } = useProject();
   const share = () => copyText(`${location.origin}/p/${key}`, "연출용 링크를 복사했어요. 이 링크로는 모든 내용을 고칠 수 있어요.");
-  const shareActor = () => project.actor_key ? copyText(`${location.origin}/a/${project.actor_key}`, "배우용 링크를 복사했어요. 배우는 일정과 콜타임만 볼 수 있어요.") : null;
+  const shareActor = () => project.actor_key ? copyText(`${location.origin}/a/${project.actor_key}`, "개인용 링크를 복사했어요. 배우, 촬영팀, 동시녹음 기사님 모두 이 링크로 들어와 팀과 이름을 고르면 돼요.") : null;
   return (
     <header className="topbar">
       <div className="topbar__in">
@@ -18,8 +18,8 @@ function Bar() {
           <button className="linkbtn" onClick={share} aria-label="연출용 링크 복사. 모든 내용을 보고 고칠 수 있어요">
             <Icon name="link" size={20} /><span>연출용</span>
           </button>
-          <button className="linkbtn" onClick={shareActor} aria-label="배우용 링크 복사. 일정, 콜타임, 대본만 볼 수 있어요">
-            <Icon name="person" size={20} /><span>배우용</span>
+          <button className="linkbtn" onClick={shareActor} aria-label="개인용 링크 복사. 회차 일정, 로케 위치, 소품, 대본만 볼 수 있어요">
+            <Icon name="person" size={20} /><span>개인용</span>
           </button>
         </div>
       </div>
