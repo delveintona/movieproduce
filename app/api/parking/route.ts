@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { callGemini } from "@/lib/gemini";
 
 export const runtime = "nodejs";
 
@@ -39,19 +40,13 @@ async function viaKakao(query: string, name: string, key: string): Promise<Spot[
 }
 
 async function viaGemini(query: string, name: string, key: string): Promise<Spot[] | null> {
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const prompt = `영화 촬영 로케이션 "${name}" (주소: ${query || "모름"}) 근처에서 승합차·차량을 세울 수 있는 주차장을 웹에서 찾아라.
 가까운 순서로 최대 5곳. 실제로 있는 곳만, 지어내지 마라. 공영·무료 여부나 요금, 운영시간을 알면 note에 짧게.
 distance는 로케이션에서의 대략적인 거리(미터, 숫자). 모르면 0.
 반드시 JSON 배열만 출력: [{"name":"","address":"","distance":0,"note":""}]`;
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1 } }),
-  });
-  if (!res.ok) { console.error("gemini parking", res.status, (await res.text()).slice(0, 300)); throw new Error("gemini"); }
-  const j = await res.json();
-  const out: string = j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "";
+  const r = await callGemini(key, [{ text: prompt }], { search: true });
+  if (r.error) throw new Error("gemini");
+  const out = r.text || "";
   const m = out.match(/\[[\s\S]*\]/);
   if (!m) return null;
   const list = JSON.parse(m[0]);

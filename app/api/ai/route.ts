@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { callGemini, type GeminiPart } from "@/lib/gemini";
 
 export const runtime = "nodejs";
 
@@ -115,24 +116,12 @@ export async function POST(req: Request) {
   const text = t.prompt(body.payload || {});
   if (text.length > 60000) return NextResponse.json({ error: "글이 너무 길어요. 나눠서 붙여 넣어 주세요." }, { status: 413 });
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text }] }],
-      generationConfig: { temperature: 0.2, responseMimeType: "application/json", responseSchema: t.schema },
-    }),
-  });
-  if (!res.ok) {
-    const msg = await res.text();
-    console.error("gemini", res.status, msg.slice(0, 400));
-    return NextResponse.json({ error: res.status === 429 ? "AI 사용량이 잠시 찼어요. 1분 뒤 다시 해 주세요." : "AI가 응답하지 않았어요. 다시 시도해 주세요." }, { status: 502 });
-  }
-  const j = await res.json();
-  const out = j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "";
+  const files: { mime: string; data: string; name?: string }[] = Array.isArray(body.payload?.files) ? body.payload.files.slice(0, 5) : [];
+  const parts: GeminiPart[] = [{ text }, ...files.filter((f) => f?.data && f?.mime).map((f) => ({ inline_data: { mime_type: f.mime, data: f.data } }))];
+  const r = await callGemini(key, parts, { schema: t.schema });
+  if (r.error) return NextResponse.json({ error: r.error }, { status: 502 });
   try {
-    return NextResponse.json({ data: JSON.parse(out) });
+    return NextResponse.json({ data: JSON.parse(r.text!) });
   } catch {
     return NextResponse.json({ error: "AI 답을 읽지 못했어요. 다시 시도해 주세요." }, { status: 502 });
   }
