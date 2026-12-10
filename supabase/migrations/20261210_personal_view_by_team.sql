@@ -1,0 +1,4 @@
+-- Applied to the live project as personal_view_by_team.
+-- actor_view(p_key, p_dept): the stay (호텔/숙소/숙박 assembly) and day notices are only sent
+-- once a team other than 동시녹음 is picked; the full prep memo only to 연출부.
+-- See the function body in the Supabase project; this file records the change.

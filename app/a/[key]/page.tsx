@@ -37,12 +37,13 @@ export default function PersonalPage() {
   const [team, setTeam] = useState<string | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
 
+  /** The server only sends what the picked team may see, so reload whenever the team changes. */
   const load = useCallback(async () => {
-    const { data, error } = await db.rpc("actor_view", { p_key: key });
+    const { data, error } = await db.rpc("actor_view", { p_key: key, p_dept: me?.dept || null });
     if (error) return setState("error");
     if (!data) return setState("missing");
     setV(data as View); setState("ok");
-  }, [db, key]);
+  }, [db, key, me?.dept]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     try { const s = localStorage.getItem(`mp.actor.${key}`); const p = s ? JSON.parse(s) : null; if (p?.name && p?.dept) setMe(p); } catch {}
@@ -134,7 +135,7 @@ export default function PersonalPage() {
                     const places = placesOf(d);
                     const scenes = (d.rows || []).filter((r) => r.type === "scene" && (!actor || isMine(r.cast)));
                     const mineProps = actor ? scenes.map((r) => { const p = sceneOf(r.scene_no)?.props; return p ? `S#${r.scene_no} ${p}` : ""; }).filter(Boolean) : [];
-                    const dayProps = director ? d.prep || "" : d.props_list?.trim() || propNames(d.prep);
+                    const dayProps = director ? d.prep || "" : propNames(d.props_list);
                     const props = director ? [...mineProps, dayProps].filter(Boolean).join("\n") : propNames([...mineProps.map((m) => m.replace(/^S#\S+\s*/, "")), dayProps].join(", "));
                     const assembly = brief && hidesStay(d.assembly) ? "" : d.assembly;
                     return (
