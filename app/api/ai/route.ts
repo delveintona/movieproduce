@@ -82,9 +82,13 @@ ${JSON.stringify(p.scenes)}`,
 
 첨부 파일(사진·PDF·문서)이 있으면 그 내용도 꼼꼼히 읽어라. 대본이면 씬마다 add_scene, 연락처 표면 사람마다 add_person, 일정표면 일정마다 add_event처럼 빠짐없이 나눠라.
 지어내지 마라. 말이나 파일에 없는 값은 빈 값으로 둬라.
-애매하거나 모르는 것은 짐작하지 말고 questions에 물어봐라. 예: 번호만 있고 누구 것인지 모를 때, "다음날"·"1일차"가 몇 월 며칠인지 모를 때, 어느 회차·어느 장소인지 둘 이상으로 읽힐 때, 이름이 겹칠 때.
-- 질문은 한 문장, 존댓말, 3개까지. options에는 고를 수 있는 짧은 답 2~4개(가장 그럴듯한 것을 먼저). 모르면 options는 비워라.
-- 확실한 부분은 actions에 넣고, 애매한 값은 그 행동에서 비우거나 그 행동을 빼라. 이미 "앞서 물어본 것에 대한 답"이 있으면 그 답을 따르고 같은 것을 다시 묻지 마라. reply는 무엇을 어디에 넣으려는지 한두 문장으로, 존댓말로. 아직 넣지 않았고 사용자가 확인한 뒤 넣는다.
+[질문 규칙: 꼭 지켜라] 짐작해서 채우지 말고 questions에 물어봐라. 다음은 반드시 묻는다:
+- 전화번호만 있고 누구 번호인지 이름이 없을 때 → 그 add_person은 빼고 "010-…는 누구 번호인가요?"
+- "다음날", "그날", "1일차", "촬영날"처럼 기준이 없어 날짜를 정확히 알 수 없을 때 → 그 날짜는 비우고 "…는 몇 월 며칠인가요?" (지금 있는 회차가 있으면 그 날짜들을 options로)
+- "오후", "저녁"처럼 시각이 정확하지 않을 때 → 몇 시인지 묻는다
+- 어느 장소·회차·사람인지 둘 이상으로 읽힐 때
+질문은 한 문장 존댓말, 3개까지. options는 짧은 답 2~4개(가장 그럴듯한 것 먼저), 모르면 빈 배열.
+확실한 것만 actions에 넣어라. 이미 "앞서 물어본 것에 대한 답"이 있으면 그 답을 따르고 같은 것을 다시 묻지 마라.
 
 지금 있는 씬: ${JSON.stringify(p.scenes || [])}
 지금 있는 로케이션: ${JSON.stringify(p.locations || [])}
@@ -147,6 +151,20 @@ async function pdfText(b64: string) {
 
 const fail = (error: string, status = 502) => NextResponse.json({ error }, { status });
 
+/** Whatever the model does, a phone number with no name is turned into a question instead of a contact. */
+function guard(task: string, data: any) {
+  if (task !== "command" || !data || !Array.isArray(data.actions)) return data;
+  const questions = Array.isArray(data.questions) ? [...data.questions] : [];
+  const actions = data.actions.filter((a: any) => {
+    if (a?.type === "add_person" && !String(a.name || "").trim()) {
+      if (a.phone) questions.push({ q: `${a.phone}는 누구 번호인가요? 이름과 역할을 알려 주세요.`, options: [] });
+      return false;
+    }
+    return true;
+  });
+  return { ...data, actions, questions: questions.slice(0, 5) };
+}
+
 export async function POST(req: Request) {
   const groqKey = process.env.GROQ_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
@@ -178,7 +196,7 @@ export async function POST(req: Request) {
     const parts: GeminiPart[] = [{ text: t.prompt(payload) }, ...visual.map((f) => ({ inline_data: { mime_type: f.mime, data: f.data } }))];
     const r = await callGemini(geminiKey, parts, { schema: t.schema, tier: "heavy" });
     if (r.error) return fail(r.error);
-    try { return NextResponse.json({ data: JSON.parse(r.text!) }); } catch { return fail("AI 답을 읽지 못했어요. 다시 시도해 주세요."); }
+    try { return NextResponse.json({ data: guard(body.task, JSON.parse(r.text!)) }); } catch { return fail("AI 답을 읽지 못했어요. 다시 시도해 주세요."); }
   }
 
   // Text: Groq, piece by piece when it is long.
@@ -192,10 +210,10 @@ export async function POST(req: Request) {
       results.push(r.data);
     }
     if (results.length) {
-      if (pieces.length === 1) return NextResponse.json({ data: results[0] });
+      if (pieces.length === 1) return NextResponse.json({ data: guard(body.task, results[0]) });
       const note = failed ? ` 글이 길어 ${pieces.length}번에 나눠 읽었는데, 그중 ${failed}번은 읽지 못했어요. 빠진 부분은 다시 올려 주세요.` : ` 글이 길어 ${pieces.length}번에 나눠 읽었어요.`;
       if (body.task === "command") {
-        return NextResponse.json({ data: { reply: (results.map((x) => x?.reply).find(Boolean) || "정리했어요.") + note, actions: results.flatMap((x) => (Array.isArray(x?.actions) ? x.actions : [])), questions: results.flatMap((x) => (Array.isArray(x?.questions) ? x.questions : [])).slice(0, 5) } });
+        return NextResponse.json({ data: guard(body.task, { reply: (results.map((x) => x?.reply).find(Boolean) || "정리했어요.") + note, actions: results.flatMap((x) => (Array.isArray(x?.actions) ? x.actions : [])), questions: results.flatMap((x) => (Array.isArray(x?.questions) ? x.questions : [])).slice(0, 5) }) });
       }
       return NextResponse.json({ data: results.flatMap((x) => (Array.isArray(x) ? x : [x])), note });
     }
@@ -205,5 +223,5 @@ export async function POST(req: Request) {
   // Last resort: Gemini for text.
   const r = await callGemini(geminiKey!, [{ text: t.prompt(payload) }], { schema: t.schema, tier });
   if (r.error) return fail(r.error);
-  try { return NextResponse.json({ data: JSON.parse(r.text!) }); } catch { return fail("AI 답을 읽지 못했어요. 다시 시도해 주세요."); }
+  try { return NextResponse.json({ data: guard(body.task, JSON.parse(r.text!)) }); } catch { return fail("AI 답을 읽지 못했어요. 다시 시도해 주세요."); }
 }
