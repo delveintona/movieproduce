@@ -78,10 +78,13 @@ ${JSON.stringify(p.scenes)}`,
 - cut_status: 컷 결과. scene_no, cut_no, status(OK/KEEP/NG), takes(숫자, 모르면 0)
 - availability: 참석 가능 여부. person_name, date, status(가능/불가/미정). 여러 날이면 날짜마다 하나씩
 - add_shoot_day: 촬영 회차(일촬표) 만들기. date, scene_nos(씬 번호 목록), call_time
-- note: 위에 맞지 않으면 아무것도 넣지 말고 reply로 물어봐라
+- note: 위에 맞지 않으면 아무것도 넣지 말고 questions로 물어봐라
 
 첨부 파일(사진·PDF·문서)이 있으면 그 내용도 꼼꼼히 읽어라. 대본이면 씬마다 add_scene, 연락처 표면 사람마다 add_person, 일정표면 일정마다 add_event처럼 빠짐없이 나눠라.
-지어내지 마라. 말이나 파일에 없는 값은 빈 값으로 둬라. reply는 무엇을 어디에 넣으려는지 한두 문장으로, 존댓말로. 아직 넣지 않았고 사용자가 확인한 뒤 넣는다.
+지어내지 마라. 말이나 파일에 없는 값은 빈 값으로 둬라.
+애매하거나 모르는 것은 짐작하지 말고 questions에 물어봐라. 예: 번호만 있고 누구 것인지 모를 때, "다음날"·"1일차"가 몇 월 며칠인지 모를 때, 어느 회차·어느 장소인지 둘 이상으로 읽힐 때, 이름이 겹칠 때.
+- 질문은 한 문장, 존댓말, 3개까지. options에는 고를 수 있는 짧은 답 2~4개(가장 그럴듯한 것을 먼저). 모르면 options는 비워라.
+- 확실한 부분은 actions에 넣고, 애매한 값은 그 행동에서 비우거나 그 행동을 빼라. 이미 "앞서 물어본 것에 대한 답"이 있으면 그 답을 따르고 같은 것을 다시 묻지 마라. reply는 무엇을 어디에 넣으려는지 한두 문장으로, 존댓말로. 아직 넣지 않았고 사용자가 확인한 뒤 넣는다.
 
 지금 있는 씬: ${JSON.stringify(p.scenes || [])}
 지금 있는 로케이션: ${JSON.stringify(p.locations || [])}
@@ -90,6 +93,7 @@ ${JSON.stringify(p.scenes)}`,
 팀원의 말: ${p.text}`,
     schema: obj({
       reply: S("STRING"),
+      questions: arr(obj({ q: S("STRING"), options: arr(S("STRING")) }, ["q"])),
       actions: arr(obj({
         type: S("STRING"), title: S("STRING"), date: S("STRING"), start_time: S("STRING"), kind: S("STRING"), place: S("STRING"),
         name: S("STRING"), dept: S("STRING"), role: S("STRING"), phone: S("STRING"), character: S("STRING"),
@@ -191,7 +195,7 @@ export async function POST(req: Request) {
       if (pieces.length === 1) return NextResponse.json({ data: results[0] });
       const note = failed ? ` 글이 길어 ${pieces.length}번에 나눠 읽었는데, 그중 ${failed}번은 읽지 못했어요. 빠진 부분은 다시 올려 주세요.` : ` 글이 길어 ${pieces.length}번에 나눠 읽었어요.`;
       if (body.task === "command") {
-        return NextResponse.json({ data: { reply: (results.map((x) => x?.reply).find(Boolean) || "정리했어요.") + note, actions: results.flatMap((x) => (Array.isArray(x?.actions) ? x.actions : [])) } });
+        return NextResponse.json({ data: { reply: (results.map((x) => x?.reply).find(Boolean) || "정리했어요.") + note, actions: results.flatMap((x) => (Array.isArray(x?.actions) ? x.actions : [])), questions: results.flatMap((x) => (Array.isArray(x?.questions) ? x.questions : [])).slice(0, 5) } });
       }
       return NextResponse.json({ data: results.flatMap((x) => (Array.isArray(x) ? x : [x])), note });
     }

@@ -10,7 +10,8 @@ import { findParking } from "@/lib/parking";
 
 type Done = { label: string; href: string };
 type Item = { a: any; section: string; label: string; on: boolean };
-type Turn = { id: number; text: string; files?: string[]; reply?: string; plan?: Item[]; state: "busy" | "review" | "saving" | "done" | "cancel"; done?: Done[]; error?: string };
+type Question = { q: string; options?: string[]; a?: string };
+type Turn = { id: number; text: string; files?: string[]; reply?: string; plan?: Item[]; questions?: Question[]; state: "busy" | "review" | "saving" | "done" | "cancel"; done?: Done[]; error?: string };
 type Attach = { name: string; mime: string; size: number; data?: string; text?: string };
 
 const fmtPhone = (p = "") => { const d = p.replace(/\D/g, ""); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : p; };
@@ -169,6 +170,9 @@ export function CommandBar() {
 
   const patchTurn = (id: number, p: Partial<Turn>) => setTurns((x) => x.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
+  /** What was sent for each turn, so answering the AI's questions can resend it with the answers. */
+  const sent = useRef(new Map<number, { t: string; att: typeof files }>());
+
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     const t = text.trim();
@@ -177,19 +181,35 @@ export function CommandBar() {
     const att = files;
     setTurns((x) => [...x.slice(-4), { id, text: t || "첨부한 파일을 알맞은 곳에 넣어 주세요", files: att.map((f) => f.name), state: "busy" }]);
     setText(""); setFiles([]); setOpen(true);
+    sent.current.set(id, { t, att });
+    await ask(id, t, att);
+  };
+
+  const ask = async (id: number, t: string, att: typeof files, answered: Question[] = []) => {
+    const qa = answered.length ? "\n\n앞서 물어본 것에 대한 답:\n" + answered.map((q) => `- ${q.q} → ${q.a?.trim() || "모름, 비워 두기"}`).join("\n") : "";
     const [{ data: scenes }, { data: locations }, { data: days }] = await Promise.all([
       db.from("scenes").select("scene_no, place, summary"), db.from("locations").select("name, status"), db.from("shoot_days").select("day_no, date"),
     ]);
     const now = new Date();
     const typed = att.filter((f) => f.text).map((f) => `\n\n[첨부: ${f.name}]\n${f.text!.slice(0, 40000)}`).join("");
-    const { data, error } = await askAI<{ reply: string; actions: any[] }>("command", {
-      text: (t || "첨부한 파일 내용을 알맞은 곳에 빠짐없이 넣어 줘") + typed, today: today(), weekday: WEEK[now.getDay()], me: myName(), scenes, locations, days,
+    const { data, error } = await askAI<{ reply: string; actions: any[]; questions?: Question[] }>("command", {
+      text: (t || "첨부한 파일 내용을 알맞은 곳에 빠짐없이 넣어 줘") + typed + qa, today: today(), weekday: WEEK[now.getDay()], me: myName(), scenes, locations, days,
       files: att.filter((f) => f.data).map((f) => ({ mime: f.mime, data: f.data, name: f.name })),
     });
     if (error || !data) return patchTurn(id, { state: "done", error: error || "AI가 응답하지 않았어요." });
     const plan = (data.actions || []).map((a) => { const d = describe(a); return d ? { a, ...d, on: true } : null; }).filter(Boolean) as Item[];
-    if (!plan.length) return patchTurn(id, { state: "done", reply: data.reply, error: "넣을 내용을 찾지 못했어요. 조금 더 자세히 말해 주세요." });
-    patchTurn(id, { state: "review", reply: data.reply, plan });
+    const questions = (data.questions || []).filter((q) => q?.q?.trim()).slice(0, 5).map((q) => ({ q: q.q.trim(), options: (q.options || []).filter(Boolean).slice(0, 4) }));
+    if (!plan.length && !questions.length) return patchTurn(id, { state: "done", reply: data.reply, error: "넣을 내용을 찾지 못했어요. 조금 더 자세히 말해 주세요." });
+    patchTurn(id, { state: "review", reply: data.reply, plan, questions });
+  };
+
+  const answer = (id: number, i: number, a: string) => setTurns((x) => x.map((r) => (r.id === id && r.questions ? { ...r, questions: r.questions.map((q, j) => (j === i ? { ...q, a } : q)) } : r)));
+  const reask = async (t: Turn) => {
+    const s = sent.current.get(t.id);
+    if (!s || !t.questions) return;
+    if (!t.questions.some((q) => q.a?.trim())) return toast("하나 이상 답해 주세요.");
+    patchTurn(t.id, { state: "busy", plan: undefined, questions: undefined, reply: undefined });
+    await ask(t.id, s.t, s.att, t.questions);
   };
 
   const toggle = (id: number, i: number) => setTurns((x) => x.map((r) => (r.id === id && r.plan ? { ...r, plan: r.plan.map((p, j) => (j === i ? { ...p, on: !p.on } : p)) } : r)));
@@ -211,9 +231,29 @@ export function CommandBar() {
               <p className="cmd__me">{t.text}{t.files?.length ? <span className="cmd__mefiles"><Icon name="clip" size={14} /> {t.files.join(", ")}</span> : null}</p>
               {t.state === "busy" && <p className="muted">{t.files?.length ? "파일을 읽고 정리하는 중이에요. 긴 대본은 1~2분 걸려요." : "정리하는 중"}</p>}
               {t.reply && <p>{t.reply}</p>}
-              {t.plan && (t.state === "review" || t.state === "saving") && (
+              {t.questions && t.questions.length > 0 && t.state === "review" && (
+                <div className="plan plan--ask">
+                  <p className="plan__lead">확실하지 않은 게 있어요. 알려 주시면 다시 정리할게요.</p>
+                  {t.questions.map((q, i) => (
+                    <fieldset key={i} className="plan__group ask">
+                      <legend>{q.q}</legend>
+                      {q.options && q.options.length > 0 && (
+                        <div className="ask__opts">
+                          {q.options.map((o) => <button type="button" key={o} className="ask__opt" aria-pressed={q.a === o} onClick={() => answer(t.id, i, q.a === o ? "" : o)}>{o}</button>)}
+                        </div>
+                      )}
+                      <input className="input input--sm" aria-label={`${q.q} 직접 적기`} placeholder="직접 적기" value={q.options?.includes(q.a || "") ? "" : q.a || ""} onChange={(e) => answer(t.id, i, e.target.value)} />
+                    </fieldset>
+                  ))}
+                  <div className="plan__actions">
+                    <button className="btn btn--primary btn--sm" onClick={() => reask(t)}><Icon name="check" size={16} /> 답하고 다시 정리</button>
+                    {!t.plan?.length && <button className="btn btn--sm btn--quiet" onClick={() => patchTurn(t.id, { state: "cancel" })}>취소</button>}
+                  </div>
+                </div>
+              )}
+              {t.plan && t.plan.length > 0 && (t.state === "review" || t.state === "saving") && (
                 <div className="plan">
-                  <p className="plan__lead">이렇게 넣을게요. 빼고 싶은 건 체크를 풀어 주세요.</p>
+                  <p className="plan__lead">{t.questions?.length ? "확실한 것만 먼저 넣을 수도 있어요. 빼고 싶은 건 체크를 풀어 주세요." : "이렇게 넣을게요. 빼고 싶은 건 체크를 풀어 주세요."}</p>
                   {SECTIONS.filter((s) => t.plan!.some((p) => p.section === s)).map((s) => (
                     <fieldset key={s} className="plan__group">
                       <legend>{s} <span className="mono muted">{t.plan!.filter((p) => p.section === s && p.on).length}</span></legend>
