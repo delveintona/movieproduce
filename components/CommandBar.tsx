@@ -256,7 +256,7 @@ export function CommandBar() {
         <button type="button" className="iconbtn cmd__attach" aria-label="파일 올리기 (대본, 연락처 표, 사진, PDF)" onClick={() => fileRef.current?.click()} disabled={busy}><Icon name="clip" size={20} /></button>
         <input ref={fileRef} type="file" hidden multiple accept="image/*,application/pdf,.txt,.csv,.md,.fountain" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         <input ref={inputRef} className="cmd__input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setOpen(true)}
-          placeholder={files.length ? "이 파일로 뭘 할지 적어도 되고, 그냥 넣기를 눌러도 돼요" : "말로 입력하거나 파일을 올리세요. 예: 20일 오후 2시 배우 리딩"} aria-label="AI에게 말로 입력하기" enterKeyHint="send" />
+          placeholder={files.length ? "이 파일로 뭘 할지 적어도 되고, 그냥 보내기를 눌러도 돼요" : "말로 입력하거나 파일을 올리세요. 예: 20일 오후 2시 배우 리딩"} aria-label="AI에게 말로 입력하기" enterKeyHint="send" />
         <button className="btn btn--primary btn--sm" disabled={busy || (!text.trim() && !files.length)}>{busy ? "정리 중" : "보내기"}</button>
       </form>
     </div>

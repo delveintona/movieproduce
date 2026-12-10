@@ -6,7 +6,7 @@ import { copyText, ErrorBox, Skeleton } from "@/components/ui";
 
 function Bar() {
   const { project, key, base } = useProject();
-  const share = () => copyText(`${location.origin}/p/${key}`, "연출팀 링크를 복사했어요. 이 링크는 모든 내용을 고칠 수 있어요.");
+  const share = () => copyText(`${location.origin}/p/${key}`, "연출용 링크를 복사했어요. 이 링크로는 모든 내용을 고칠 수 있어요.");
   const shareActor = () => project.actor_key ? copyText(`${location.origin}/a/${project.actor_key}`, "배우용 링크를 복사했어요. 배우는 일정과 콜타임만 볼 수 있어요.") : null;
   return (
     <header className="topbar">
@@ -14,11 +14,11 @@ function Bar() {
         <a href="/" className="wordmark wordmark--sm" aria-label="처음 화면">무비프로듀스</a>
         <a href={base} className="topbar__project">{project.name}</a>
         <div className="topbar__share">
-          <button className="btn btn--sm btn--quiet" onClick={share} title="모든 내용을 보고 고칠 수 있는 링크">
-            <Icon name="link" size={18} /> <span>연출팀 링크</span>
+          <button className="linkbtn" onClick={share} aria-label="연출용 링크 복사. 모든 내용을 보고 고칠 수 있어요">
+            <Icon name="link" size={20} /><span>연출용</span>
           </button>
-          <button className="btn btn--sm btn--quiet" onClick={shareActor} title="일정, 콜타임, 대본만 보는 링크">
-            <Icon name="person" size={18} /> <span>배우용 링크</span>
+          <button className="linkbtn" onClick={shareActor} aria-label="배우용 링크 복사. 일정, 콜타임, 대본만 볼 수 있어요">
+            <Icon name="person" size={20} /><span>배우용</span>
           </button>
         </div>
       </div>

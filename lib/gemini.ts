@@ -16,8 +16,8 @@ export type GeminiPart = { text: string } | { inline_data: { mime_type: string; 
 
 export async function callGemini(key: string, parts: GeminiPart[], opts: { schema?: any; search?: boolean; tier?: Tier } = {}) {
   const tier = opts.tier || "heavy";
-  // Light work falls through to the heavy models as a last resort, never the other way round.
-  const chain = tier === "light" ? [...MODELS.light, ...MODELS.heavy] : MODELS.heavy;
+  // Each tier falls through to the other as a last resort, so a quota on one family does not stop the team.
+  const chain = tier === "light" ? [...MODELS.light, ...MODELS.heavy] : [...MODELS.heavy, ...MODELS.light];
   const models = [...new Set([working[tier], ...chain].filter(Boolean) as string[])];
   let last = { status: 0, msg: "" };
   for (const model of models) {
