@@ -63,6 +63,9 @@ export default function PersonalPage() {
   if (state === "missing" || !v) return <main className="page"><Empty title="이 링크로는 작품을 찾을 수 없어요" body="연출팀에게 개인용 링크를 다시 받아 주세요." /></main>;
 
   const actor = me?.dept === "배우";
+  /** The sound mixer only gets call times and locations, as the directing team asked: no stay, notes or props. */
+  const brief = me?.dept === "동시녹음";
+  const hidesStay = (t?: string) => !!t && /호텔|숙소|숙박/.test(t);
   const isMine = (names: string[] = []) => !!me && actor && names.some((n) => n === me.name || (!!me.character && n === me.character));
   const myCall = (d: Day) => (actor ? (d.cast || []).find((c) => c.name === me!.name || (!!me!.character && c.character === me!.character)) : undefined);
   const upcoming = v.days.filter((d) => !d.date || d.date >= today());
@@ -128,7 +131,8 @@ export default function PersonalPage() {
                     const places = placesOf(d);
                     const scenes = (d.rows || []).filter((r) => r.type === "scene" && (!actor || isMine(r.cast)));
                     const mineProps = actor ? scenes.map((r) => { const p = sceneOf(r.scene_no)?.props; return p ? `S#${r.scene_no} ${p}` : ""; }).filter(Boolean) : [];
-                    const props = [...mineProps, d.prep || ""].filter(Boolean).join("\n");
+                    const props = brief ? "" : [...mineProps, d.prep || ""].filter(Boolean).join("\n");
+                    const assembly = brief && hidesStay(d.assembly) ? "" : d.assembly;
                     return (
                       <li key={d.day_no} className="pday">
                         <div className="pday__top">
@@ -140,8 +144,8 @@ export default function PersonalPage() {
                           <span className="nextcall__time mono">{c?.call || d.call_time || "미정"}</span>
                           {c?.etc && <span className="muted">{c.etc}</span>}
                         </div>
-                        {d.assembly && (
-                          <p className="pday__line"><Icon name="pin" size={18} /><span>집합: {d.assembly}{d.assembly_address ? ` (${d.assembly_address})` : ""}</span>
+                        {assembly && (
+                          <p className="pday__line"><Icon name="pin" size={18} /><span>집합: {assembly}{d.assembly_address ? ` (${d.assembly_address})` : ""}</span>
                             {d.assembly_address && <a className="btn btn--sm btn--quiet" href={mapUrl(d.assembly_address)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>}
                           </p>
                         )}
@@ -152,7 +156,7 @@ export default function PersonalPage() {
                           </ul>
                         )}
                         {props && <div className="pday__prep"><span className="strong">소품</span><p>{props}</p></div>}
-                        {d.notice && <p className="draftnote">{d.notice}</p>}
+                        {d.notice && !brief && <p className="draftnote">{d.notice}</p>}
                       </li>
                     );
                   })}
