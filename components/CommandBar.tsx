@@ -5,6 +5,7 @@ import { myName } from "@/lib/local";
 import { DEPTS } from "@/lib/types";
 import { DEFAULT_RULES, guessDept, today, WEEK } from "@/lib/schedule";
 import { Icon } from "./Icon";
+import { findParking } from "@/lib/parking";
 
 type Done = { label: string; href: string };
 type Turn = { id: number; text: string; reply?: string; done?: Done[]; error?: string; busy?: boolean };
@@ -52,8 +53,11 @@ export function CommandBar() {
           }
           case "add_location": {
             if (!a.name) break;
-            const { error } = await db.from("locations").insert({ project_id: pid, name: a.name, address: v(a.address), status: ["후보", "확정", "불가"].includes(a.status) ? a.status : "후보", contact_name: v(a.contact_name), contact_phone: fmtPhone(a.contact_phone) || null, parking: v(a.parking), facilities: v(a.facilities), note: v(a.note) });
-            if (!error) { done.push({ label: `로케이션: ${a.name}`, href: "locations" }); changed.add("locations"); }
+            const { data: row, error } = await db.from("locations").insert({ project_id: pid, name: a.name, address: v(a.address), status: ["후보", "확정", "불가"].includes(a.status) ? a.status : "후보", contact_name: v(a.contact_name), contact_phone: fmtPhone(a.contact_phone) || null, parking: v(a.parking), facilities: v(a.facilities), note: v(a.note) }).select("id").single();
+            if (!error) {
+              done.push({ label: `로케이션: ${a.name}`, href: "locations" }); changed.add("locations");
+              if (v(a.address) && row) findParking(a.address, a.name).then(async (r) => { if (r.data?.length) { await db.from("locations").update({ parking_spots: r.data }).eq("id", row.id); announceChange(["locations"]); } });
+            }
             break;
           }
           case "update_location": {

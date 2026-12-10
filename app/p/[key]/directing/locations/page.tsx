@@ -4,6 +4,7 @@ import { askAI, useRows } from "@/lib/data";
 import type { Location } from "@/lib/types";
 import { Confirm, copyText, Drawer, Empty, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { distanceLabel, findParking, spotMapUrl } from "@/lib/parking";
 
 const STATUSES = ["후보", "확정", "불가"];
 const blank = { name: "", address: "", status: "후보", contact_name: "", contact_phone: "", parking: "", facilities: "", note: "" };
@@ -17,13 +18,36 @@ export default function Locations() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("전체");
+  const [finding, setFinding] = useState<Record<string, boolean>>({});
+
+  /** Looks up parking around one place and keeps the list on the location. */
+  const lookup = async (l: Pick<Location, "id" | "name" | "address">, quiet = false) => {
+    if (!l.address && !l.name) return false;
+    setFinding((f) => ({ ...f, [l.id]: true }));
+    const { data, source, error } = await findParking(l.address || "", l.name);
+    setFinding((f) => ({ ...f, [l.id]: false }));
+    if (error || !data) { if (!quiet) toast(error || "주차장을 찾지 못했어요."); return false; }
+    try { await locs.update(l.id, { parking_spots: data } as any); } catch { toast("저장하지 못했어요."); return false; }
+    if (!quiet) toast(data.length ? `${l.name} 근처 주차장 ${data.length}곳을 넣었어요.${source === "ai" ? " 웹 검색 결과라 한 번 확인해 주세요." : ""}` : `${l.name} 2km 안에 등록된 주차장이 없어요.`);
+    return true;
+  };
+  const lookupMany = async (list: Pick<Location, "id" | "name" | "address">[]) => {
+    let n = 0;
+    for (const l of list) if (await lookup(l, true)) n++;
+    if (list.length) toast(n ? `${n}곳의 주변 주차장을 찾아 넣었어요.` : "주차장을 찾지 못했어요. 주소를 확인해 주세요.");
+  };
+  const missing = locs.rows.filter((l) => l.address && !(l.parking_spots || []).length && l.status !== "불가");
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return toast("장소 이름을 적어 주세요.");
     try {
-      if (editId) await locs.update(editId, form as any); else await locs.insert(form as any);
+      const before = editId ? locs.rows.find((l) => l.id === editId) : null;
+      let target: Location | null = null;
+      if (editId) { await locs.update(editId, form as any); if (before && (before.address || "") !== form.address) target = { ...before, ...form } as Location; }
+      else { const [row] = await locs.insert(form as any); target = row || null; }
       setForm(blank); setEditId(null); setOpen(false);
+      if (target?.address) lookup(target);
     } catch { toast("저장하지 못했어요."); }
   };
 
@@ -32,8 +56,11 @@ export default function Locations() {
     setBusy(true);
     const { data, error } = await askAI<any[]>("locations", { text });
     if (error || !Array.isArray(data) || !data.length) { setBusy(false); return toast(error || "장소를 찾지 못했어요."); }
-    try { await locs.insert(data.map((l) => ({ ...blank, ...l, status: "후보" })) as any); toast(`장소 ${data.length}곳을 후보로 넣었어요.`); setText(""); setPaste(false); }
-    catch { toast("저장하지 못했어요."); }
+    try {
+      const rows = await locs.insert(data.map((l) => ({ ...blank, ...l, status: "후보" })) as any);
+      toast(`장소 ${data.length}곳을 후보로 넣었어요. 주변 주차장도 찾고 있어요.`); setText(""); setPaste(false);
+      lookupMany(rows.filter((r) => r.address));
+    } catch { toast("저장하지 못했어요."); }
     setBusy(false);
   };
 
@@ -45,7 +72,7 @@ export default function Locations() {
       <div className="page__head page__head--row">
         <div>
           <h1>로케이션</h1>
-          <p className="muted">헌팅한 곳을 후보로 넣고, 섭외되면 확정으로 바꾸세요. 확정된 곳은 씬과 일촬표에서 골라 쓸 수 있어요.</p>
+          <p className="muted">헌팅한 곳을 후보로 넣고, 섭외되면 확정으로 바꾸세요. 주소를 넣으면 주변 주차장을 알아서 찾아 둬요.</p>
         </div>
         <div className="btnrow">
           <button className="btn" onClick={() => { setPaste((v) => !v); setOpen(false); }}><Icon name="wand" size={18} /> 헌팅 메모 붙여넣기</button>
@@ -82,6 +109,13 @@ export default function Locations() {
         </div>
       )}
 
+      {missing.length > 0 && (
+        <p className="parkhint">
+          <span>주소는 있는데 주차장을 아직 안 찾은 곳이 {missing.length}곳 있어요.</span>
+          <button className="btn btn--sm" onClick={() => lookupMany(missing)} disabled={missing.some((l) => finding[l.id])}><Icon name="car" size={16} /> {missing.some((l) => finding[l.id]) ? "찾는 중" : "한 번에 찾기"}</button>
+        </p>
+      )}
+
       {locs.status === "loading" && <Skeleton rows={5} />}
       {locs.status === "error" && <ErrorBox retry={locs.reload} />}
       {locs.status === "ok" && locs.rows.length === 0 && (
@@ -105,9 +139,24 @@ export default function Locations() {
               {l.facilities ? <><dt>시설</dt><dd>{l.facilities}</dd></> : null}
               {l.note ? <><dt>메모</dt><dd>{l.note}</dd></> : null}
             </dl>
+            {(l.parking_spots || []).length > 0 && (
+              <div className="park">
+                <h3 className="park__title"><Icon name="car" size={16} /> 근처 주차장</h3>
+                <ol className="park__list">
+                  {(l.parking_spots || []).slice(0, 4).map((s, i) => (
+                    <li key={i}>
+                      <a href={spotMapUrl(s)} target="_blank" rel="noreferrer" className="park__name">{s.name}</a>
+                      {s.distance ? <span className="park__dist mono">{distanceLabel(s.distance)}</span> : null}
+                      {s.address || s.note ? <span className="park__addr">{[s.address, s.note].filter(Boolean).join(", ")}</span> : null}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
             <div className="loc__tools">
               <a className="btn btn--sm btn--quiet" href={mapUrl(l)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
               {l.address && <button className="btn btn--sm btn--quiet" onClick={() => copyText(l.address!, "주소를 복사했어요")}><Icon name="copy" size={16} /> 주소 복사</button>}
+              <button className="btn btn--sm btn--quiet" onClick={() => lookup(l)} disabled={finding[l.id]}><Icon name="car" size={16} /> {finding[l.id] ? "주차장 찾는 중" : (l.parking_spots || []).length ? "주차장 다시 찾기" : "주차장 찾기"}</button>
               <span className="loc__right">
                 <button className="iconbtn" aria-label={`${l.name} 고치기`} onClick={() => { setEditId(l.id); setOpen(true); setForm(Object.fromEntries(Object.keys(blank).map((k) => [k, (l as any)[k] ?? ""])) as any); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Icon name="edit" size={18} /></button>
                 <Confirm label={`${l.name} 지우기`} onYes={() => locs.remove(l.id).catch(() => toast("지우지 못했어요."))} />

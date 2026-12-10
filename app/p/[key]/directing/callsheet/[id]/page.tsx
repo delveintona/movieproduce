@@ -10,6 +10,7 @@ import { printDoc, type Orient } from "@/lib/print";
 import { Comments } from "@/components/Comments";
 import { Confirm, copyText, Empty, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { findParking, parkingLine } from "@/lib/parking";
 
 export default function CallSheetEditor() {
   const { id } = useParams<{ id: string }>();
@@ -27,6 +28,7 @@ export default function CallSheetEditor() {
   const [aiBusy, setAiBusy] = useState("");
   const [orient, setOrient] = useState<Orient>("portrait");
   const print = (o: Orient) => { setOrient(o); printDoc(o); };
+  const [parkBusy, setParkBusy] = useState(false);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -53,6 +55,30 @@ export default function CallSheetEditor() {
   const patch = (p: Partial<DayData>) => setDay((cur) => { if (!cur) return cur; const n = { ...cur, data: { ...cur.data, ...p } }; persist(n); return n; });
 
   const d = day?.data || {};
+
+  /** Picking a known location also brings its address and nearest parking along. */
+  const pickAssembly = (name: string) => {
+    const l = locs.rows.find((x) => x.name === name.trim());
+    const p: Partial<DayData> = { assembly: name };
+    if (l?.address && !d.assembly_address) p.assembly_address = l.address;
+    if (l?.parking_spots?.length && !d.parking) p.parking = l.parking_spots.slice(0, 2).map(parkingLine).join(" / ");
+    patch(p);
+  };
+  const fillParking = async () => {
+    const l = locs.rows.find((x) => x.name === (d.assembly || "").trim() || (d.assembly_address && x.address === d.assembly_address));
+    let spots = l?.parking_spots || [];
+    if (!spots.length) {
+      setParkBusy(true);
+      const r = await findParking(d.assembly_address || l?.address || "", d.assembly || "");
+      setParkBusy(false);
+      if (r.error || !r.data) return toast(r.error || "주차장을 찾지 못했어요.");
+      spots = r.data;
+      if (l) locs.update(l.id, { parking_spots: spots } as any).catch(() => {});
+    }
+    if (!spots.length) return toast("2km 안에 등록된 주차장이 없어요. 직접 적어 주세요.");
+    patch({ parking: spots.slice(0, 2).map(parkingLine).join(" / ") });
+    toast("가까운 주차장을 넣었어요.");
+  };
   const rules = d.rules || DEFAULT_RULES;
   const picked: Scene[] = useMemo(() => (d.scene_ids || []).map((sid) => scenes.rows.find((s) => s.id === sid)).filter(Boolean) as Scene[], [d.scene_ids, scenes.rows]);
   const placeOf = useCallback((s: Scene) => s.place || locs.rows.find((l) => l.id === s.location_id)?.name || "", [locs.rows]);
@@ -207,8 +233,14 @@ export default function CallSheetEditor() {
               <Field label="날짜" hint="일출·일몰은 날짜를 바꾸면 자동으로 채워져요"><input className="input" type="date" value={day.date || ""} onChange={(e) => onDate(e.target.value)} /></Field>
               <Field label="스태프 콜타임"><input className="input mono" type="time" value={d.call_time || ""} onChange={(e) => patch({ call_time: e.target.value })} /></Field>
               <Field label="첫 촬영 시작"><input className="input mono" type="time" value={d.shoot_start || ""} onChange={(e) => patch({ shoot_start: e.target.value })} /></Field>
-              <Field label="집합 장소" wide><input className="input" value={d.assembly || ""} onChange={(e) => patch({ assembly: e.target.value })} placeholder="예: 우포출렁다리" list="loc-names" /></Field>
+              <Field label="집합 장소" wide hint="로케이션에 있는 곳을 고르면 주소와 주차장이 같이 채워져요"><input className="input" value={d.assembly || ""} onChange={(e) => pickAssembly(e.target.value)} placeholder="예: 우포출렁다리" list="loc-names" /></Field>
               <Field label="집합 주소" wide><input className="input" value={d.assembly_address || ""} onChange={(e) => patch({ assembly_address: e.target.value })} placeholder="예: 경남 창녕군 이방면 옥천리 755-3" /></Field>
+              <Field label="주차" wide>
+                <div className="inline-input">
+                  <input className="input" value={d.parking || ""} onChange={(e) => patch({ parking: e.target.value })} placeholder="예: 우포늪 생태관 주차장 (350m, 걸어서 5분)" />
+                  <button type="button" className="btn btn--sm" onClick={fillParking} disabled={parkBusy || !(d.assembly || d.assembly_address)}><Icon name="car" size={16} /> {parkBusy ? "찾는 중" : "근처 주차장 넣기"}</button>
+                </div>
+              </Field>
               <Field label="일출"><input className="input mono" value={d.sunrise || ""} onChange={(e) => patch({ sunrise: e.target.value })} placeholder="05:31" /></Field>
               <Field label="일몰"><input className="input mono" value={d.sunset || ""} onChange={(e) => patch({ sunset: e.target.value })} placeholder="19:31" /></Field>
               <Field label="날씨"><input className="input" value={d.weather || ""} onChange={(e) => patch({ weather: e.target.value })} placeholder="맑음, 40도" /></Field>

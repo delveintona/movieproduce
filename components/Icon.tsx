@@ -24,6 +24,7 @@ const P: Record<string, React.ReactNode> = {
   down: (<path d="m6 9 6 6 6-6" />),
   chat: (<path d="M4.5 5.5h15a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H10l-4.5 3.5V17h-1a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1z" />),
   map: (<><path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2z" /><path d="M9 4.5v13M15 6.5v13" /></>),
+  car: (<><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M10 16.5v-9h3a2.6 2.6 0 0 1 0 5.2h-3" /></>),
 };
 
 export function Icon({ name, size = 20, label }: { name: keyof typeof P | string; size?: number; label?: string }) {

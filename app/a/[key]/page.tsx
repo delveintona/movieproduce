@@ -9,7 +9,7 @@ import { CastTimeline } from "@/components/CastTimeline";
 import { Empty, ErrorBox, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 
-type Day = { day_no: number; date: string | null; status: string; call_time?: string; assembly?: string; assembly_address?: string; sunrise?: string; sunset?: string; weather?: string; notice?: string; place_info?: string; rows?: Row[]; cast?: CastCall[] };
+type Day = { day_no: number; date: string | null; status: string; call_time?: string; assembly?: string; assembly_address?: string; parking?: string; sunrise?: string; sunset?: string; weather?: string; notice?: string; place_info?: string; rows?: Row[]; cast?: CastCall[] };
 type View = {
   project: { name: string; director?: string };
   actors: { name: string; character?: string }[];
@@ -126,6 +126,7 @@ export default function ActorPage() {
                       <a className="btn btn--sm btn--quiet" href={`https://map.naver.com/p/search/${encodeURIComponent(next.assembly_address || next.assembly)}`} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
                     </p>
                   )}
+                  {next.parking && <p className="nextcall__place"><Icon name="car" size={18} /> <span>주차: {next.parking}</span></p>}
                   {mine.length > 0 && (
                     <ul className="myscenes">
                       {mine.map((r) => <li key={r.id}><span className="mono">{r.start}</span><span className="strong">S#{r.scene_no}</span><span>{r.text}</span><span className="muted">{r.place}</span></li>)}

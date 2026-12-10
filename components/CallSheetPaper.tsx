@@ -37,7 +37,7 @@ export function CallSheetPaper({ project, dayNo, date, status, d, staff, castKey
           </tr>
           <tr>
             <th className="sub" rowSpan={3}>집합장소</th>
-            <td colSpan={3} rowSpan={3} className="center">{d.assembly || ""}{d.assembly_address ? <><br /><span className="small">({d.assembly_address})</span></> : null}</td>
+            <td colSpan={3} rowSpan={3} className="center">{d.assembly || ""}{d.assembly_address ? <><br /><span className="small">({d.assembly_address})</span></> : null}{d.parking ? <><br /><span className="small">주차: {d.parking}</span></> : null}</td>
             <th className="sub">조</th><td className="center">{d.meals?.b || ""}</td>
             <td colSpan={2} rowSpan={3} className="center strong">촬영 종료 시간 <span className="mono big">{wrap}</span></td>
           </tr>

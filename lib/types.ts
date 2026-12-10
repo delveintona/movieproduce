@@ -10,6 +10,7 @@ export type Person = {
 export type Location = {
   id: string; project_id: string; name: string; address?: string | null; status: string;
   contact_name?: string | null; contact_phone?: string | null; parking?: string | null; facilities?: string | null; note?: string | null;
+  parking_spots?: import("./parking").ParkingSpot[] | null;
 };
 
 export type Scene = {
@@ -32,7 +33,7 @@ export type CastCall = { name: string; character?: string; call: string; costume
 
 export type DayData = {
   title?: string; call_time?: string; shoot_start?: string; wrap?: string;
-  assembly?: string; assembly_address?: string;
+  assembly?: string; assembly_address?: string; parking?: string;
   sunrise?: string; sunset?: string; weather?: string; rain?: string;
   meals?: { b?: string; l?: string; d?: string };
   scene_ids?: string[];
