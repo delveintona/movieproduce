@@ -78,7 +78,8 @@ ${JSON.stringify(p.scenes)}`,
 - add_shoot_day: 촬영 회차(일촬표) 만들기. date, scene_nos(씬 번호 목록), call_time
 - note: 위에 맞지 않으면 아무것도 넣지 말고 reply로 물어봐라
 
-지어내지 마라. 말에 없는 값은 빈 값으로 둬라. reply는 무엇을 넣었는지 한두 문장으로, 존댓말로.
+첨부 파일(사진·PDF·문서)이 있으면 그 내용도 꼼꼼히 읽어라. 대본이면 씬마다 add_scene, 연락처 표면 사람마다 add_person, 일정표면 일정마다 add_event처럼 빠짐없이 나눠라.
+지어내지 마라. 말이나 파일에 없는 값은 빈 값으로 둬라. reply는 무엇을 어디에 넣으려는지 한두 문장으로, 존댓말로. 아직 넣지 않았고 사용자가 확인한 뒤 넣는다.
 
 지금 있는 씬: ${JSON.stringify(p.scenes || [])}
 지금 있는 로케이션: ${JSON.stringify(p.locations || [])}
@@ -118,7 +119,8 @@ export async function POST(req: Request) {
 
   const files: { mime: string; data: string; name?: string }[] = Array.isArray(body.payload?.files) ? body.payload.files.slice(0, 5) : [];
   const parts: GeminiPart[] = [{ text }, ...files.filter((f) => f?.data && f?.mime).map((f) => ({ inline_data: { mime_type: f.mime, data: f.data } }))];
-  const r = await callGemini(key, parts, { schema: t.schema });
+  const tier = ["contacts", "locations", "prep"].includes(body.task) && !files.length ? "light" : "heavy";
+  const r = await callGemini(key, parts, { schema: t.schema, tier });
   if (r.error) return NextResponse.json({ error: r.error }, { status: 502 });
   try {
     return NextResponse.json({ data: JSON.parse(r.text!) });

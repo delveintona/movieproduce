@@ -10,7 +10,8 @@ import { printDoc, type Orient } from "@/lib/print";
 import { Comments } from "@/components/Comments";
 import { Confirm, copyText, Empty, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { findParking, parkingLine } from "@/lib/parking";
+import { findParking, orderedSpots, parkingLine, type ParkingSpot } from "@/lib/parking";
+const parkText = (spots?: ParkingSpot[] | null) => { const o = orderedSpots(spots); return (o[0]?.chosen ? o.slice(0, 1) : o.slice(0, 2)).map(parkingLine).join(" / "); };
 
 export default function CallSheetEditor() {
   const { id } = useParams<{ id: string }>();
@@ -61,7 +62,7 @@ export default function CallSheetEditor() {
     const l = locs.rows.find((x) => x.name === name.trim());
     const p: Partial<DayData> = { assembly: name };
     if (l?.address && !d.assembly_address) p.assembly_address = l.address;
-    if (l?.parking_spots?.length && !d.parking) p.parking = l.parking_spots.slice(0, 2).map(parkingLine).join(" / ");
+    if (l?.parking_spots?.length && !d.parking) p.parking = parkText(l.parking_spots);
     patch(p);
   };
   const fillParking = async () => {
@@ -76,7 +77,7 @@ export default function CallSheetEditor() {
       if (l) locs.update(l.id, { parking_spots: spots } as any).catch(() => {});
     }
     if (!spots.length) return toast("2km 안에 등록된 주차장이 없어요. 직접 적어 주세요.");
-    patch({ parking: spots.slice(0, 2).map(parkingLine).join(" / ") });
+    patch({ parking: parkText(spots) });
     toast("가까운 주차장을 넣었어요.");
   };
   const rules = d.rules || DEFAULT_RULES;

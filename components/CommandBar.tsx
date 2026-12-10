@@ -5,28 +5,79 @@ import { myName } from "@/lib/local";
 import { DEPTS } from "@/lib/types";
 import { DEFAULT_RULES, guessDept, today, WEEK } from "@/lib/schedule";
 import { Icon } from "./Icon";
+import { toast } from "./ui";
 import { findParking } from "@/lib/parking";
 
 type Done = { label: string; href: string };
-type Turn = { id: number; text: string; reply?: string; done?: Done[]; error?: string; busy?: boolean };
+type Item = { a: any; section: string; label: string; on: boolean };
+type Turn = { id: number; text: string; files?: string[]; reply?: string; plan?: Item[]; state: "busy" | "review" | "saving" | "done" | "cancel"; done?: Done[]; error?: string };
+type Attach = { name: string; mime: string; size: number; data?: string; text?: string };
 
 const fmtPhone = (p = "") => { const d = p.replace(/\D/g, ""); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : p; };
 const v = (x: any) => (typeof x === "string" ? x.trim() : x) || null;
+const md = (d?: string) => (d ? d.slice(5).replace("-", "/") : "날짜 미정");
+const join = (...xs: any[]) => xs.filter((x) => x && String(x).trim()).join(" ");
 
-/** Pinned to the bottom of every 연출팀 screen: say it in a sentence, it lands in the right section. */
+/** Where each action will land, in words a 막내 can check at a glance. */
+const SECTIONS = ["일정", "연락처", "로케이션", "씬·컷", "컷 체크", "가능일", "일촬표"];
+function describe(a: any): { section: string; label: string } | null {
+  switch (a?.type) {
+    case "add_event": return a.title ? { section: "일정", label: join(md(a.date), a.start_time, a.title, a.kind && `(${a.kind})`, a.place && `@ ${a.place}`) } : null;
+    case "add_person": return a.name ? { section: "연락처", label: join(a.name, a.dept, a.role, a.character && `${a.character} 역`, a.phone) } : null;
+    case "add_location": return a.name ? { section: "로케이션", label: join("새 장소", a.name, a.address && `(${a.address})`, a.status) } : null;
+    case "update_location": return a.name ? { section: "로케이션", label: join(a.name, "고치기:", ["address", "status", "contact_name", "contact_phone", "parking", "facilities", "note"].filter((k) => v(a[k])).map((k) => a[k]).join(", ")) } : null;
+    case "add_scene": return a.scene_no ? { section: "씬·컷", label: join(`S#${a.scene_no}`, a.dn && a.ie && `${/n|밤/i.test(a.dn) ? "N" : "D"}/${/e|외/i.test(a.ie) ? "E" : "I"}`, a.place, a.summary, a.cuts?.length && `컷 ${a.cuts.length}개`) } : null;
+    case "add_cut": return a.scene_no ? { section: "씬·컷", label: join(`S#${a.scene_no}에 컷 추가`, a.cut_no, a.description) } : null;
+    case "cut_status": return a.scene_no && a.cut_no ? { section: "컷 체크", label: join(`S#${a.scene_no}-${a.cut_no}`, String(a.status || "").toUpperCase(), a.takes ? `테이크 ${a.takes}` : "") } : null;
+    case "availability": return a.date ? { section: "가능일", label: join(a.person_name || myName() || "나", md(a.date), a.status || "가능") } : null;
+    case "add_shoot_day": return { section: "일촬표", label: join("새 회차", md(a.date), a.scene_nos?.length && `S#${a.scene_nos.join(", S#")}`, a.call_time && `콜 ${a.call_time}`) };
+    default: return null;
+  }
+}
+
+const OK_TYPES = /^(image\/(png|jpe?g|webp|heic|heif)|application\/pdf|text\/.*)$/;
+const MAX = 3.5 * 1024 * 1024;
+const readFile = (f: File) => new Promise<Attach>((res, rej) => {
+  const r = new FileReader();
+  const isText = f.type.startsWith("text/") || /\.(txt|csv|md|fountain)$/i.test(f.name);
+  r.onerror = () => rej(r.error);
+  r.onload = () => {
+    const out = String(r.result || "");
+    res(isText ? { name: f.name, mime: "text/plain", size: f.size, text: out } : { name: f.name, mime: f.type, size: f.size, data: out.split(",")[1] || "" });
+  };
+  if (isText) r.readAsText(f); else r.readAsDataURL(f);
+});
+
+/** Pinned to the bottom of every 연출팀 screen: say it in a sentence or drop a file, check what goes where, then OK. */
 export function CommandBar() {
   const { db, project, base } = useProject();
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [open, setOpen] = useState(false);
+  const [files, setFiles] = useState<Attach[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
-  const busy = turns.some((t) => t.busy);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const busy = turns.some((t) => t.state === "busy" || t.state === "saving");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); inputRef.current?.focus(); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const addFiles = async (list: FileList | null) => {
+    if (!list?.length) return;
+    const next = [...files];
+    for (const f of Array.from(list)) {
+      const textLike = /\.(txt|csv|md|fountain)$/i.test(f.name);
+      if (!OK_TYPES.test(f.type) && !textLike) { toast(`${f.name}: 사진, PDF, 텍스트 파일만 읽을 수 있어요. 한글·워드 파일은 PDF로 저장해서 올려 주세요.`); continue; }
+      if (next.reduce((n, x) => n + x.size, 0) + f.size > MAX) { toast("파일은 한 번에 3.5MB까지 올릴 수 있어요."); break; }
+      try { next.push(await readFile(f)); } catch { toast(`${f.name}을 읽지 못했어요.`); }
+    }
+    setFiles(next.slice(0, 5));
+    setOpen(true);
+    inputRef.current?.focus();
+  };
 
   const run = async (actions: any[]): Promise<Done[]> => {
     const done: Done[] = [];
@@ -116,21 +167,38 @@ export function CommandBar() {
     return done;
   };
 
+  const patchTurn = (id: number, p: Partial<Turn>) => setTurns((x) => x.map((r) => (r.id === id ? { ...r, ...p } : r)));
+
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     const t = text.trim();
-    if (!t || busy) return;
+    if ((!t && !files.length) || busy) return;
     const id = Date.now();
-    setTurns((x) => [...x.slice(-4), { id, text: t, busy: true }]);
-    setText(""); setOpen(true);
+    const att = files;
+    setTurns((x) => [...x.slice(-4), { id, text: t || "첨부한 파일을 알맞은 곳에 넣어 주세요", files: att.map((f) => f.name), state: "busy" }]);
+    setText(""); setFiles([]); setOpen(true);
     const [{ data: scenes }, { data: locations }, { data: days }] = await Promise.all([
       db.from("scenes").select("scene_no, place, summary"), db.from("locations").select("name, status"), db.from("shoot_days").select("day_no, date"),
     ]);
     const now = new Date();
-    const { data, error } = await askAI<{ reply: string; actions: any[] }>("command", { text: t, today: today(), weekday: WEEK[now.getDay()], me: myName(), scenes, locations, days });
-    if (error || !data) { setTurns((x) => x.map((r) => (r.id === id ? { ...r, busy: false, error: error || "AI가 응답하지 않았어요." } : r))); return; }
-    const done = await run(data.actions || []);
-    setTurns((x) => x.map((r) => (r.id === id ? { ...r, busy: false, reply: data.reply, done, error: (data.actions || []).length && !done.length ? "넣을 곳을 찾지 못했어요. 조금 더 자세히 말해 주세요." : undefined } : r)));
+    const typed = att.filter((f) => f.text).map((f) => `\n\n[첨부: ${f.name}]\n${f.text!.slice(0, 40000)}`).join("");
+    const { data, error } = await askAI<{ reply: string; actions: any[] }>("command", {
+      text: (t || "첨부한 파일 내용을 알맞은 곳에 빠짐없이 넣어 줘") + typed, today: today(), weekday: WEEK[now.getDay()], me: myName(), scenes, locations, days,
+      files: att.filter((f) => f.data).map((f) => ({ mime: f.mime, data: f.data, name: f.name })),
+    });
+    if (error || !data) return patchTurn(id, { state: "done", error: error || "AI가 응답하지 않았어요." });
+    const plan = (data.actions || []).map((a) => { const d = describe(a); return d ? { a, ...d, on: true } : null; }).filter(Boolean) as Item[];
+    if (!plan.length) return patchTurn(id, { state: "done", reply: data.reply, error: "넣을 내용을 찾지 못했어요. 조금 더 자세히 말해 주세요." });
+    patchTurn(id, { state: "review", reply: data.reply, plan });
+  };
+
+  const toggle = (id: number, i: number) => setTurns((x) => x.map((r) => (r.id === id && r.plan ? { ...r, plan: r.plan.map((p, j) => (j === i ? { ...p, on: !p.on } : p)) } : r)));
+  const confirm = async (t: Turn) => {
+    const picked = (t.plan || []).filter((p) => p.on).map((p) => p.a);
+    if (!picked.length) return toast("넣을 항목을 하나 이상 골라 주세요.");
+    patchTurn(t.id, { state: "saving" });
+    const done = await run(picked);
+    patchTurn(t.id, { state: "done", done, error: done.length < picked.length ? `${picked.length - done.length}개는 넣지 못했어요. 씬 번호나 이름을 확인해 주세요.` : undefined });
   };
 
   return (
@@ -140,9 +208,30 @@ export function CommandBar() {
           <button className="iconbtn cmd__close" aria-label="대화 접기" onClick={() => setOpen(false)}><Icon name="down" size={18} /></button>
           {turns.map((t) => (
             <div key={t.id} className="cmd__turn">
-              <p className="cmd__me">{t.text}</p>
-              {t.busy && <p className="muted">넣는 중</p>}
+              <p className="cmd__me">{t.text}{t.files?.length ? <span className="cmd__mefiles"><Icon name="clip" size={14} /> {t.files.join(", ")}</span> : null}</p>
+              {t.state === "busy" && <p className="muted">{t.files?.length ? "파일을 읽고 정리하는 중" : "정리하는 중"}</p>}
               {t.reply && <p>{t.reply}</p>}
+              {t.plan && (t.state === "review" || t.state === "saving") && (
+                <div className="plan">
+                  <p className="plan__lead">이렇게 넣을게요. 빼고 싶은 건 체크를 풀어 주세요.</p>
+                  {SECTIONS.filter((s) => t.plan!.some((p) => p.section === s)).map((s) => (
+                    <fieldset key={s} className="plan__group">
+                      <legend>{s} <span className="mono muted">{t.plan!.filter((p) => p.section === s && p.on).length}</span></legend>
+                      {t.plan!.map((p, i) => p.section !== s ? null : (
+                        <label key={i} className="plan__item">
+                          <input type="checkbox" checked={p.on} onChange={() => toggle(t.id, i)} disabled={t.state === "saving"} />
+                          <span>{p.label}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  ))}
+                  <div className="plan__actions">
+                    <button className="btn btn--primary btn--sm" onClick={() => confirm(t)} disabled={t.state === "saving"}><Icon name="check" size={16} /> {t.state === "saving" ? "넣는 중" : `확인, ${t.plan.filter((p) => p.on).length}개 넣기`}</button>
+                    <button className="btn btn--sm btn--quiet" onClick={() => patchTurn(t.id, { state: "cancel" })} disabled={t.state === "saving"}>취소</button>
+                  </div>
+                </div>
+              )}
+              {t.state === "cancel" && <p className="muted">넣지 않았어요.</p>}
               {t.done && t.done.length > 0 && (
                 <ul className="cmd__done">
                   {t.done.map((d, i) => <li key={i}><Icon name="check" size={16} /> <a href={`${base}/directing/${d.href}`}>{d.label}</a></li>)}
@@ -153,11 +242,22 @@ export function CommandBar() {
           ))}
         </div>
       )}
-      <form className="cmd__form" onSubmit={send}>
-        <Icon name="wand" size={20} />
+      {files.length > 0 && (
+        <ul className="cmd__files">
+          {files.map((f, i) => (
+            <li key={i}><Icon name="clip" size={14} /> <span>{f.name}</span>
+              <button className="iconbtn iconbtn--sm" aria-label={`${f.name} 빼기`} onClick={() => setFiles(files.filter((_, j) => j !== i))}><Icon name="x" size={14} /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="cmd__form" onSubmit={send}
+        onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }}>
+        <button type="button" className="iconbtn cmd__attach" aria-label="파일 올리기 (대본, 연락처 표, 사진, PDF)" onClick={() => fileRef.current?.click()} disabled={busy}><Icon name="clip" size={20} /></button>
+        <input ref={fileRef} type="file" hidden multiple accept="image/*,application/pdf,.txt,.csv,.md,.fountain" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         <input ref={inputRef} className="cmd__input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => setOpen(true)}
-          placeholder="말로 입력하세요. 예: 20일 오후 2시 배우 리딩 추가" aria-label="AI에게 말로 입력하기" enterKeyHint="send" />
-        <button className="btn btn--primary btn--sm" disabled={busy || !text.trim()}>{busy ? "넣는 중" : "넣기"}</button>
+          placeholder={files.length ? "이 파일로 뭘 할지 적어도 되고, 그냥 넣기를 눌러도 돼요" : "말로 입력하거나 파일을 올리세요. 예: 20일 오후 2시 배우 리딩"} aria-label="AI에게 말로 입력하기" enterKeyHint="send" />
+        <button className="btn btn--primary btn--sm" disabled={busy || (!text.trim() && !files.length)}>{busy ? "정리 중" : "보내기"}</button>
       </form>
     </div>
   );

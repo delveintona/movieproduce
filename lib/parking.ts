@@ -1,4 +1,4 @@
-export type ParkingSpot = { name: string; address?: string; distance?: number; phone?: string; url?: string; note?: string };
+export type ParkingSpot = { name: string; address?: string; distance?: number; phone?: string; url?: string; note?: string; chosen?: boolean };
 
 /** Asks the server for parking near a place. Kakao when its key is set, otherwise Gemini web search. */
 export async function findParking(address: string, name: string): Promise<{ data?: ParkingSpot[]; source?: string; error?: string }> {
@@ -24,3 +24,6 @@ export const spotMapUrl = (s: ParkingSpot) => s.url || `https://map.naver.com/p/
 
 /** One line for the call sheet and the actor page. */
 export const parkingLine = (s: ParkingSpot) => [s.name, distanceLabel(s.distance) && `(${distanceLabel(s.distance)})`, s.note].filter(Boolean).join(" ");
+
+/** The confirmed spot first, then the rest by distance. */
+export const orderedSpots = (spots?: ParkingSpot[] | null) => [...(spots || [])].sort((a, b) => Number(!!b.chosen) - Number(!!a.chosen));

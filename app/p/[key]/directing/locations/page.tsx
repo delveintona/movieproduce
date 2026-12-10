@@ -1,16 +1,21 @@
 "use client";
 import { useState } from "react";
-import { askAI, useRows } from "@/lib/data";
-import type { Location } from "@/lib/types";
+import { askAI, useProject, useRows } from "@/lib/data";
+import type { Location, Scene, ShootDay } from "@/lib/types";
 import { Confirm, copyText, Drawer, Empty, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { distanceLabel, findParking, spotMapUrl } from "@/lib/parking";
+import { distanceLabel, findParking, orderedSpots, parkingLine, spotMapUrl, type ParkingSpot } from "@/lib/parking";
+import { shortDate } from "@/lib/schedule";
+import { shareText } from "@/lib/share";
 
 const STATUSES = ["후보", "확정", "불가"];
 const blank = { name: "", address: "", status: "후보", contact_name: "", contact_phone: "", parking: "", facilities: "", note: "" };
 
 export default function Locations() {
   const locs = useRows<Location>("locations");
+  const { project } = useProject();
+  const scenes = useRows<Scene>("scenes", [{ col: "sort" }, { col: "created_at" }]);
+  const days = useRows<ShootDay>("shoot_days", [{ col: "day_no" }]);
   const [open, setOpen] = useState(false);
   const [paste, setPaste] = useState(false);
   const [form, setForm] = useState(blank);
@@ -36,6 +41,49 @@ export default function Locations() {
     for (const l of list) if (await lookup(l, true)) n++;
     if (list.length) toast(n ? `${n}곳의 주변 주차장을 찾아 넣었어요.` : "주차장을 찾지 못했어요. 주소를 확인해 주세요.");
   };
+  /** Marks one spot as the team's parking; clicking it again releases it. */
+  const choose = async (l: Location, idx: number) => {
+    const list = orderedSpots(l.parking_spots);
+    const was = !!list[idx]?.chosen;
+    const next = list.map((s, i) => ({ ...s, chosen: !was && i === idx }));
+    try { await locs.update(l.id, { parking_spots: next } as any); toast(was ? "주차장 확정을 풀었어요." : `${list[idx].name}을 주차장으로 확정했어요.`); }
+    catch { toast("저장하지 못했어요."); }
+  };
+
+  /** Scenes shot at this place, with the shoot day when one is planned. */
+  const scenesAt = (l: Location) => scenes.rows.filter((s) => s.location_id === l.id || (!!s.place && (s.place.includes(l.name) || l.name.includes(s.place))));
+  const share = (l: Location) => {
+    const mapUrl = `https://map.naver.com/p/search/${encodeURIComponent(l.address || l.name)}`;
+    const spots = orderedSpots(l.parking_spots);
+    const park: ParkingSpot | undefined = spots.find((s) => s.chosen) || spots[0];
+    const lines = [`[${project.name}] 로케 안내`, "", `장소: ${l.name}`];
+    if (l.address) lines.push(`주소: ${l.address}`);
+    lines.push(`지도: ${mapUrl}`);
+    if (park) {
+      lines.push("", `주차: ${parkingLine(park)}${park.chosen ? "" : " (확정 전)"}`);
+      if (park.address) lines.push(`주차장 주소: ${park.address}`);
+      lines.push(`주차장 지도: ${spotMapUrl(park)}`);
+    } else if (l.parking) lines.push("", `주차: ${l.parking}`);
+    const sc = scenesAt(l);
+    if (sc.length) {
+      lines.push("", "촬영 씬");
+      const byDay = new Map<string, Scene[]>();
+      for (const s of sc) {
+        const d = days.rows.find((x) => (x.data?.scene_ids || []).includes(s.id));
+        const k = d ? `${d.date ? shortDate(d.date) + " " : ""}${d.day_no}회차` : "날짜 미정";
+        byDay.set(k, [...(byDay.get(k) || []), s]);
+      }
+      for (const [k, list] of byDay) {
+        lines.push(`${k}`);
+        for (const s of list) lines.push(`  S#${s.scene_no} ${s.dn}/${s.ie} ${s.summary || ""}`.trimEnd());
+      }
+    }
+    if (l.facilities) lines.push("", `시설: ${l.facilities}`);
+    if (l.contact_name || l.contact_phone) lines.push(`현장 담당: ${[l.contact_name, l.contact_phone].filter(Boolean).join(" ")}`);
+    if (l.note) lines.push(`메모: ${l.note}`);
+    shareText(`${l.name} 로케 안내`, lines.join("\n"));
+  };
+
   const missing = locs.rows.filter((l) => l.address && !(l.parking_spots || []).length && l.status !== "불가");
 
   const save = async (e: React.FormEvent) => {
@@ -143,10 +191,11 @@ export default function Locations() {
               <div className="park">
                 <h3 className="park__title"><Icon name="car" size={16} /> 근처 주차장</h3>
                 <ol className="park__list">
-                  {(l.parking_spots || []).slice(0, 4).map((s, i) => (
-                    <li key={i}>
+                  {orderedSpots(l.parking_spots).slice(0, 4).map((s, i) => (
+                    <li key={i} data-chosen={s.chosen ? "1" : "0"}>
                       <a href={spotMapUrl(s)} target="_blank" rel="noreferrer" className="park__name">{s.name}</a>
                       {s.distance ? <span className="park__dist mono">{distanceLabel(s.distance)}</span> : null}
+                      <button className={`park__pick${s.chosen ? " is-on" : ""}`} aria-pressed={!!s.chosen} onClick={() => choose(l, i)}>{s.chosen ? <><Icon name="check" size={14} /> 확정</> : "여기로 확정"}</button>
                       {s.address || s.note ? <span className="park__addr">{[s.address, s.note].filter(Boolean).join(", ")}</span> : null}
                     </li>
                   ))}
@@ -154,6 +203,7 @@ export default function Locations() {
               </div>
             )}
             <div className="loc__tools">
+              <button className="btn btn--sm" onClick={() => share(l)}><Icon name="share" size={16} /> 로케 공유</button>
               <a className="btn btn--sm btn--quiet" href={mapUrl(l)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
               {l.address && <button className="btn btn--sm btn--quiet" onClick={() => copyText(l.address!, "주소를 복사했어요")}><Icon name="copy" size={16} /> 주소 복사</button>}
               <button className="btn btn--sm btn--quiet" onClick={() => lookup(l)} disabled={finding[l.id]}><Icon name="car" size={16} /> {finding[l.id] ? "주차장 찾는 중" : (l.parking_spots || []).length ? "주차장 다시 찾기" : "주차장 찾기"}</button>
