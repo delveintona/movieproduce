@@ -123,7 +123,7 @@ export default function PersonalPage() {
                 <h1>{me.name}{actor ? " 배우님" : "님"}</h1>
                 {(me.character || (me.role && me.role !== me.dept)) && <p className="muted">{me.character ? `${me.character} 역` : me.role}</p>}
               </div>
-              <button className="btn btn--sm btn--quiet" onClick={() => choose(null)}>다른 사람으로 보기</button>
+              <button className="btn btn--sm btn--quiet" onClick={() => { const t = me.dept; choose(null); setTeam(t); }}><Icon name="back" size={16} /> 전으로 돌아가기</button>
             </div>
 
             <section className="group" aria-labelledby="dd">
