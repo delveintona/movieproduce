@@ -8,6 +8,7 @@ import { BUCKET } from "@/lib/files";
 import { CastTimeline } from "@/components/CastTimeline";
 import { Empty, ErrorBox, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { Logo } from "@/components/Logo";
 
 type Day = { day_no: number; date: string | null; status: string; call_time?: string; assembly?: string; assembly_address?: string; parking?: string; sunrise?: string; sunset?: string; weather?: string; notice?: string; place_info?: string; rows?: Row[]; cast?: CastCall[] };
 type View = {
@@ -79,7 +80,7 @@ export default function ActorPage() {
     <>
       <header className="topbar">
         <div className="topbar__in">
-          <span className="wordmark wordmark--sm">무비프로듀스</span>
+          <Logo small />
           <span className="topbar__project">{v.project.name}</span>
           <span className="tag topbar__share">배우용, 보기 전용</span>
         </div>

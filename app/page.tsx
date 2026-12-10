@@ -5,6 +5,7 @@ import { publicClient } from "@/lib/supabase";
 import { forgetProject, readRecent, rememberProject, type Recent } from "@/lib/local";
 import { Icon } from "@/components/Icon";
 import { Field } from "@/components/ui";
+import { Logo } from "@/components/Logo";
 
 type Listed = { id: string; name: string; director: string | null; has_password: boolean; created_at: string };
 
@@ -71,7 +72,7 @@ export default function Home() {
   return (
     <main className="home">
       <header className="home__bar">
-        <span className="wordmark">무비프로듀스</span>
+        <Logo />
         <button className="btn btn--sm" onClick={() => setShowNew((v) => !v)} aria-expanded={showNew}><Icon name="plus" size={18} /> 새 작품</button>
       </header>
 

@@ -17,6 +17,11 @@ body { min-height: 100dvh; font-size: 1rem; }
 
 .wordmark { white-space: nowrap; font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; font-size: 1.25rem; color: var(--color-ink); text-decoration: none; }
 .wordmark--sm { font-size: 1rem; }
+.logo { display: inline-flex; align-items: center; gap: 8px; }
+.logo__name { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; letter-spacing: -0.03em; color: var(--color-ink); line-height: 1; }
+.logo--sm .logo__name { font-size: 1.08rem; }
+.logomark { flex: none; display: block; }
+a.wordmark:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 6px; }
 
 .topbar { position: sticky; top: 0; z-index: var(--z-sticky-nav); background: color-mix(in oklab, var(--color-paper) 92%, transparent); backdrop-filter: blur(8px); border-bottom: var(--rule-hair) solid var(--color-rule); }
 .topbar__in { max-width: var(--container); margin: 0 auto; padding: 0 var(--gutter); height: 56px; display: flex; align-items: center; gap: var(--space-md); }

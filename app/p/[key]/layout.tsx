@@ -2,6 +2,7 @@
 import { useParams } from "next/navigation";
 import { ProjectProvider, useProject } from "@/lib/data";
 import { Icon } from "@/components/Icon";
+import { Logo } from "@/components/Logo";
 import { copyText, ErrorBox, Skeleton } from "@/components/ui";
 
 function Bar() {
@@ -11,7 +12,7 @@ function Bar() {
   return (
     <header className="topbar">
       <div className="topbar__in">
-        <a href="/" className="wordmark wordmark--sm" aria-label="처음 화면">무비프로듀스</a>
+        <a href="/" className="wordmark" aria-label="콜타임 처음 화면"><Logo small /></a>
         <a href={base} className="topbar__project">{project.name}</a>
         <div className="topbar__share">
           <button className="linkbtn" onClick={share} aria-label="연출용 링크 복사. 모든 내용을 보고 고칠 수 있어요">
