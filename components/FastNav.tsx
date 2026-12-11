@@ -12,7 +12,7 @@ export function FastNav() {
     const inApp = (a: HTMLAnchorElement | null) => {
       if (!a || !a.href || a.target || a.hasAttribute("download")) return null;
       const u = new URL(a.href, location.href);
-      if (u.origin !== location.origin || u.pathname.startsWith("/api/") || u.pathname.startsWith("/m/")) return null;
+      if (u.origin !== location.origin || u.pathname.startsWith("/api/") || u.pathname.startsWith("/m/") || u.pathname === "/go") return null;
       return u.pathname + u.search + u.hash;
     };
     const click = (e: MouseEvent) => {

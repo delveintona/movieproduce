@@ -33,3 +33,7 @@ export async function shortMap(key: string, q: string): Promise<string> {
 
 /** Short links for many places at once, in the same order. */
 export const shortMaps = (key: string, qs: string[]) => Promise.all(qs.map((q) => shortMap(key, q)));
+
+/** In-app 지도 button: the server finds the place by name or address and opens Kakao Map there. */
+export const goMap = (name: string, address?: string | null) =>
+  `/go?${new URLSearchParams({ n: name || "", ...(address ? { a: address } : {}) })}`;

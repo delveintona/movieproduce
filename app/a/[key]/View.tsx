@@ -6,7 +6,7 @@ import type { CastCall, Row } from "@/lib/types";
 import { koDate, shortDate, today } from "@/lib/schedule";
 import { BUCKET } from "@/lib/files";
 import { distanceLabel, MAX_SPOTS } from "@/lib/parking";
-import { longMap, secure, shortMap } from "@/lib/maplink";
+import { goMap, secure, shortMap } from "@/lib/maplink";
 import { supplyLine } from "@/lib/supplies";
 import type { Nearby } from "@/lib/nearby";
 import { NearbyList } from "@/components/NearbyList";
@@ -37,7 +37,6 @@ type View = {
 };
 type FileItem = View["files"][number];
 
-const mapUrl = longMap;
 const placeQuery = (l: { name: string; address?: string }) => (l.address ? `${l.name} ${l.address}` : l.name);
 /** Up to two spots, the confirmed one first (older servers send only one). */
 const spotsOf = (l: View["locations"][number]) => (l.spots?.length ? l.spots : l.spot ? [l.spot] : []).slice(0, MAX_SPOTS);
@@ -159,7 +158,7 @@ export default function PersonalPage() {
                         </div>
                         {assembly && (
                           <p className="pday__line"><Icon name="pin" size={18} /><span>집합: {assembly}{d.assembly_address ? ` (${d.assembly_address})` : ""}</span>
-                            {d.assembly_address && <a className="btn btn--sm btn--quiet" href={mapUrl(d.assembly_address)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>}
+                            {d.assembly_address && <a className="btn btn--sm btn--quiet" href={goMap(d.assembly || "", d.assembly_address)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>}
                           </p>
                         )}
                         {places.length > 0 && <p className="pday__line"><Icon name="camera" size={18} /><span>촬영 장소: {places.map((l) => l.name).join(", ")}</span></p>}
@@ -204,7 +203,7 @@ export default function PersonalPage() {
                           const [m, ...su] = await Promise.all([shortMap(key, placeQuery(l)), ...sp.map((s) => (s.url ? Promise.resolve(secure(s.url)!) : shortMap(key, s.address ? `${s.name} ${s.address}` : s.name)))]);
                           copyText([l.name, l.address, `지도: ${m}`, ...sp.map((s, i) => `주차${sp.length > 1 ? ` ${i + 1}` : ""}: ${s.name}${s.chosen ? " (확정)" : ""} ${su[i]}`), ...(l.supplies?.length ? ["", ...l.supplies.map(supplyLine)] : [])].filter((x) => x !== undefined && x !== null).join("\n"), "로케 정보를 복사했어요");
                         }}><Icon name="copy" size={16} /> 복사</button>
-                        <a className="btn btn--sm btn--quiet" href={mapUrl(l.address || l.name)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
+                        <a className="btn btn--sm btn--quiet" href={goMap(l.name, l.address)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
                       </span>
                     </li>
                   ))}

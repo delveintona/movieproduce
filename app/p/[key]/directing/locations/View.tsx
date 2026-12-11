@@ -5,7 +5,7 @@ import type { Location, Scene, ShootDay, Supply } from "@/lib/types";
 import { Confirm, copyText, Drawer, Empty, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { distanceLabel, findParking, MAX_SPOTS, orderedSpots, parkingLine, spotMapUrl, spotQuery } from "@/lib/parking";
-import { longMap, secure, shortMap } from "@/lib/maplink";
+import { goMap, secure, shortMap } from "@/lib/maplink";
 import { SUPPLY_KINDS, supplyLine } from "@/lib/supplies";
 import { findNearby, isStale } from "@/lib/nearby";
 import { NearbyList } from "@/components/NearbyList";
@@ -161,7 +161,7 @@ export default function Locations() {
   };
 
   const shown = filter === "전체" ? locs.rows : locs.rows.filter((l) => l.status === filter);
-  const mapUrl = (l: Location) => longMap(l.address || l.name);
+  const mapUrl = (l: Location) => goMap(l.name, l.address);
 
   return (
     <main className="page">

@@ -42,7 +42,7 @@ export function NearbyList({ n, finding, onRefresh, compact }: { n?: Nearby | nu
       <h3 className="nb__title"><Icon name="cup" size={16} /> 근처 식당·편의점</h3>
       {finding && !n ? <p className="nb__empty">주변 가게를 찾는 중이에요</p> : (
         <>
-          <p className="nb__sub">식당{n?.source === "google" ? " (별점 4점 이상)" : ""}</p>
+          <p className="nb__sub">식당{n?.source === "google" ? " (별점 4점 이상)" : n?.rule === "crew" ? " (빨리 먹을 수 있고 단체로 가기 무난한 곳)" : ""}</p>
           {food.length ? <ul className="nb__list">{shown.map((p, i) => <Row key={i} p={p} />)}</ul> : <p className="nb__empty">800m 안에 {n?.source === "google" ? "별점 4점 이상인 " : ""}식당이 없어요</p>}
           {food.length > shown.length && <button className="btn btn--sm btn--quiet nb__more" onClick={() => setMore(true)}>식당 {food.length - shown.length}곳 더 보기</button>}
           <p className="nb__sub">편의점</p>

@@ -3,7 +3,7 @@
  * - Screens: show the saved copy at once if the network is slow or gone, refresh it in the background.
  * - Data lives in the app's own saved copy (localStorage), so a screen opened offline still has its last data.
  */
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC = `ct-static-${VERSION}`;
 const PAGES = `ct-pages-${VERSION}`;
 const FONTS = `ct-fonts-${VERSION}`;
@@ -54,7 +54,7 @@ self.addEventListener("fetch", (e) => {
 
   if (url.origin === "https://cdn.jsdelivr.net") return e.respondWith(cacheFirst(req, FONTS));
   if (url.origin !== location.origin) return; // database, storage, maps: always live
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/m/")) return;
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/m/") || url.pathname === "/go") return;
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/_next/static/media/")) {
     return e.respondWith(cacheFirst(req, STATIC));
   }

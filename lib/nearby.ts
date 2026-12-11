@@ -2,9 +2,9 @@
 export type Period = { open: { day: number; hour: number; minute: number }; close?: { day: number; hour: number; minute: number } };
 export type Place = {
   name: string; kind?: string; distance?: number; rating?: number; reviews?: number;
-  periods?: Period[]; hours?: string[]; url?: string; address?: string; phone?: string;
+  periods?: Period[]; hours?: string[]; url?: string; address?: string; phone?: string; note?: string;
 };
-export type Nearby = { at: string; source: "google" | "kakao"; food: Place[]; store: Place[] };
+export type Nearby = { at: string; source: "google" | "kakao"; rule?: "crew"; food: Place[]; store: Place[] };
 
 /** Minimum star rating for a restaurant to be listed. */
 export const MIN_RATING = 4;
@@ -50,4 +50,4 @@ export function todayHours(p: Place, d = new Date()) {
   return line.replace(/^[^:]+:\s*/, "");
 }
 
-export const isStale = (n?: Nearby | null) => !n || Date.now() - new Date(n.at).getTime() > NEARBY_MAX_AGE_DAYS * 86400000;
+export const isStale = (n?: Nearby | null) => !n || (n.source === "kakao" && n.rule !== "crew") || Date.now() - new Date(n.at).getTime() > NEARBY_MAX_AGE_DAYS * 86400000;

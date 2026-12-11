@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Nearby, Place } from "@/lib/nearby";
 import { MIN_RATING } from "@/lib/nearby";
+import { crewFit, rankCrewFood } from "@/lib/crewfood";
 
 export const runtime = "nodejs";
 
@@ -74,9 +75,15 @@ async function googleNearby(at: At, types: string[], radius: number, key: string
     .sort((a, b) => (a.distance ?? 1e9) - (b.distance ?? 1e9));
 }
 
-async function kakaoNearby(at: At, code: string, radius: number, size: number, key: string) {
-  const r = await kakao("category.json", { category_group_code: code, x: String(at.lng), y: String(at.lat), radius: String(radius), sort: "distance", size: String(size) }, key);
-  return ((r.documents || []) as any[]).map((d): Place => ({
+async function kakaoNearby(at: At, code: string, radius: number, size: number, key: string, pages = 1) {
+  const docs: any[] = [];
+  for (let page = 1; page <= pages; page++) {
+    const r = await kakao("category.json", { category_group_code: code, x: String(at.lng), y: String(at.lat), radius: String(radius), sort: "distance", size: String(size), page: String(page) }, key);
+    docs.push(...(r.documents || []));
+    if (r.meta?.is_end) break;
+  }
+  return docs.map((d): Place & { category: string } => ({
+    category: String(d.category_name || ""),
     name: d.place_name,
     kind: String(d.category_name || "").split(">").map((s: string) => s.trim()).filter(Boolean).slice(-1)[0],
     distance: d.distance ? Number(d.distance) : undefined,
@@ -112,8 +119,12 @@ export async function POST(req: Request) {
         return NextResponse.json(out);
       } catch (e: any) { steps.push(String(e?.message || e)); if (!kakaoKey) throw e; }
     }
-    const [food, store] = await Promise.all([kakaoNearby(at, "FD6", FOOD_RADIUS, 15, kakaoKey!), kakaoNearby(at, "CS2", STORE_RADIUS, 4, kakaoKey!)]);
-    const out: Nearby = { at: new Date().toISOString(), source: "kakao", food: food.filter((p) => !/구내식당/.test(`${p.kind} ${p.name}`)).slice(0, 8), store };
+    // Up to 45 restaurants nearby, then keep the ones that suit a crew's meal (see lib/crewfood.ts).
+    const [all, storeRaw] = await Promise.all([kakaoNearby(at, "FD6", FOOD_RADIUS, 15, kakaoKey!, 3), kakaoNearby(at, "CS2", STORE_RADIUS, 4, kakaoKey!)]);
+    const scored = all.filter((p) => !/구내식당/.test(`${p.category} ${p.name}`)).map((p) => ({ ...p, ...crewFit(p.category, p.name) }));
+    const food = rankCrewFood(scored, 6).map(({ category, tier, why, ...p }) => ({ ...p, ...(why ? { note: why } : {}) }));
+    const store = storeRaw.map(({ category, ...p }) => p);
+    const out: Nearby = { at: new Date().toISOString(), source: "kakao", rule: "crew", food, store };
     return NextResponse.json(out);
   } catch (e: any) {
     steps.push(String(e?.message || e));
