@@ -828,3 +828,28 @@ select.input { padding-right: var(--space-xl); }
 }
 @media (prefers-reduced-motion: reduce) { .suprow { animation: none; } }
 .ploc__sup { margin-top: var(--space-2xs); padding-top: var(--space-2xs); border-top: var(--rule-hair) dashed var(--color-rule); }
+
+/* ---------- 로케: 근처 식당·편의점 ---------- */
+.nb { display: grid; gap: var(--space-2xs); }
+.nb__title { display: flex; align-items: center; gap: var(--space-2xs); margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); }
+.nb__sub { margin: var(--space-2xs) 0 0; font-size: var(--text-xs); color: var(--color-muted); }
+.nb__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); font-size: var(--text-sm); }
+.nb__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-sm); align-items: baseline; }
+.nb__main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-xs); min-width: 0; }
+.nb__name { font-weight: 500; color: var(--color-ink); overflow-wrap: anywhere; }
+a.nb__name { text-decoration: underline; text-decoration-color: var(--color-rule); text-underline-offset: 3px; }
+a.nb__name:hover { text-decoration-color: currentColor; }
+a.nb__name:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.nb__kind { color: var(--color-muted); font-size: var(--text-xs); }
+.nb__meta { display: flex; align-items: baseline; gap: var(--space-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nb__star { color: var(--color-ink); font-weight: 600; }
+.nb__rev { color: var(--color-muted); font-weight: 400; }
+.nb__open { font-size: var(--text-xs); padding: 1px var(--space-xs); border-radius: var(--radius-pill); background: var(--color-off); color: var(--color-muted); }
+.nb__open.is-on { background: color-mix(in oklab, var(--color-success) 14%, var(--color-sheet)); color: var(--color-success); }
+.nb__dist { color: var(--color-muted); font-size: var(--text-xs); }
+.nb__hours { grid-column: 1 / -1; color: var(--color-muted); font-size: var(--text-xs); }
+.nb__empty, .nb__note { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.nb__note { font-size: var(--text-xs); }
+.nb__more { justify-self: start; }
+.nb__again { justify-self: start; }
+@media (max-width: 40rem) { .nb__row { grid-template-columns: minmax(0, 1fr); } .nb__meta { white-space: normal; flex-wrap: wrap; } }

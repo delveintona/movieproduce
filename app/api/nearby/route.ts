@@ -11,11 +11,8 @@ const STORE_RADIUS = 500;
 async function kakao(path: string, params: Record<string, string>, key: string) {
   const res = await fetch(`${KAKAO}/${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `KakaoAK ${key}` } });
   if (!res.ok) throw new Error(`kakao ${res.status} ${(await res.text()).slice(0, 160)}`);
-  const j = await res.json();
-  if (!j.documents?.length) lastEmpty = `${path} ${JSON.stringify(j).slice(0, 200)}`;
-  return j;
+  return res.json();
 }
-let lastEmpty = "";
 
 type At = { lat: number; lng: number };
 
@@ -103,7 +100,7 @@ export async function POST(req: Request) {
     let at: At | null = null;
     if (kakaoKey) { try { at = await locateKakao(address, name, kakaoKey); } catch (e: any) { steps.push(String(e?.message || e)); } }
     if (!at && googleKey) { try { at = await locateGoogle(address, name, googleKey); } catch (e: any) { steps.push(String(e?.message || e)); } }
-    if (!at) return NextResponse.json({ error: "지도에서 이 주소를 찾지 못했어요. 주소를 더 자세히 적어 주세요.", detail: [...steps, lastEmpty] }, { status: 404 });
+    if (!at) return NextResponse.json({ error: "지도에서 이 주소를 찾지 못했어요. 주소를 더 자세히 적어 주세요.", detail: steps }, { status: 404 });
 
     if (googleKey) {
       try {
@@ -115,8 +112,8 @@ export async function POST(req: Request) {
         return NextResponse.json(out);
       } catch (e: any) { steps.push(String(e?.message || e)); if (!kakaoKey) throw e; }
     }
-    const [food, store] = await Promise.all([kakaoNearby(at, "FD6", FOOD_RADIUS, 8, kakaoKey!), kakaoNearby(at, "CS2", STORE_RADIUS, 4, kakaoKey!)]);
-    const out: Nearby = { at: new Date().toISOString(), source: "kakao", food, store };
+    const [food, store] = await Promise.all([kakaoNearby(at, "FD6", FOOD_RADIUS, 15, kakaoKey!), kakaoNearby(at, "CS2", STORE_RADIUS, 4, kakaoKey!)]);
+    const out: Nearby = { at: new Date().toISOString(), source: "kakao", food: food.filter((p) => !/구내식당/.test(`${p.kind} ${p.name}`)).slice(0, 8), store };
     return NextResponse.json(out);
   } catch (e: any) {
     steps.push(String(e?.message || e));

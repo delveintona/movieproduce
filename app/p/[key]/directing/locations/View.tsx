@@ -7,6 +7,8 @@ import { Icon } from "@/components/Icon";
 import { distanceLabel, findParking, MAX_SPOTS, orderedSpots, parkingLine, spotMapUrl, spotQuery } from "@/lib/parking";
 import { shortMap } from "@/lib/maplink";
 import { SUPPLY_KINDS, supplyLine } from "@/lib/supplies";
+import { findNearby, isStale } from "@/lib/nearby";
+import { NearbyList } from "@/components/NearbyList";
 import { shortDate } from "@/lib/schedule";
 import { shareText } from "@/lib/share";
 
@@ -26,6 +28,26 @@ export default function Locations() {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("전체");
   const [finding, setFinding] = useState<Record<string, boolean>>({});
+  const [nbBusy, setNbBusy] = useState<Record<string, boolean>>({});
+  const [nbTried] = useState(() => new Set<string>());
+  /** Looks up restaurants and convenience stores around one place and keeps them on the location. */
+  const nearby = async (l: Location, quiet = true) => {
+    if (!l.address && !l.name) return;
+    setNbBusy((b) => ({ ...b, [l.id]: true }));
+    const { data, error } = await findNearby(l.address || "", l.name);
+    setNbBusy((b) => ({ ...b, [l.id]: false }));
+    if (error || !data) { if (!quiet) toast(error || "주변 가게를 찾지 못했어요."); return; }
+    try { await locs.update(l.id, { nearby: data } as any); if (!quiet) toast(`${l.name} 근처 식당 ${data.food.length}곳, 편의점 ${data.store.length}곳을 찾았어요.`); } catch {}
+  };
+  // Every place with an address gets its surroundings filled in on its own, one at a time.
+  useEffect(() => {
+    if (locs.status !== "ok") return;
+    const todo = locs.rows.filter((l) => l.address && l.status !== "불가" && isStale(l.nearby) && !nbTried.has(l.id));
+    if (!todo.length) return;
+    todo.forEach((l) => nbTried.add(l.id));
+    (async () => { for (const l of todo) await nearby(l); })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locs.status, locs.rows]);
   const [supFor, setSupFor] = useState<Location | null>(null);
   const [sup, setSup] = useState<Supply[]>([]);
 
@@ -259,6 +281,7 @@ export default function Locations() {
                 </ol>
               </div>
             )}
+            {l.address && l.status !== "불가" && <NearbyList n={l.nearby} finding={nbBusy[l.id]} onRefresh={() => nearby(l, false)} />}
             <div className="loc__tools">
               <button className="btn btn--sm" onClick={() => share(l)}><Icon name="share" size={16} /> 로케 공유</button>
               <a className="btn btn--sm btn--quiet" href={mapUrl(l)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>

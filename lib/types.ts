@@ -15,6 +15,7 @@ export type Location = {
   contact_name?: string | null; contact_phone?: string | null; parking?: string | null; facilities?: string | null; note?: string | null;
   parking_spots?: import("./parking").ParkingSpot[] | null;
   supplies?: Supply[] | null;
+  nearby?: import("./nearby").Nearby | null;
 };
 
 /** Something prepared for the crew at a location: a meal, water, snacks. */

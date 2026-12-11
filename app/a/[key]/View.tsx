@@ -8,6 +8,8 @@ import { BUCKET } from "@/lib/files";
 import { distanceLabel, MAX_SPOTS } from "@/lib/parking";
 import { longMap, shortMap } from "@/lib/maplink";
 import { supplyLine } from "@/lib/supplies";
+import type { Nearby } from "@/lib/nearby";
+import { NearbyList } from "@/components/NearbyList";
 import type { Supply } from "@/lib/types";
 import { propNames } from "@/lib/props";
 import { copyText, Empty, ErrorBox, Skeleton } from "@/components/ui";
@@ -28,7 +30,7 @@ type View = {
   project: { name: string };
   people: Person[];
   days: Day[];
-  locations: { name: string; address?: string; spot?: Spot | null; spots?: Spot[]; supplies?: Supply[] }[];
+  locations: { name: string; address?: string; spot?: Spot | null; spots?: Spot[]; supplies?: Supply[]; nearby?: Nearby | null }[];
   scenes: { scene_no: string; place?: string; props?: string; cast?: string[] }[];
   files: { name: string; path: string; kind: string; mime?: string | null; scene_no?: string | null; created_at: string }[];
   me?: { known: boolean; dept?: string; script: boolean; board: boolean } | null;
@@ -194,6 +196,7 @@ export default function PersonalPage() {
                             {l.supplies.map((s, i) => <li key={i}><span className="sup__what">{s.what}</span><span className="sup__when">{s.when || "시간 미정"}</span><span className="sup__where">{[s.where, s.who && `${s.who} 준비`].filter(Boolean).join(", ") || "장소 미정"}</span></li>)}
                           </ul>
                         ) : null}
+                        <NearbyList n={l.nearby} compact />
                       </div>
                       <span className="ploc__tools">
                         <button className="btn btn--sm btn--quiet" onClick={async () => {
