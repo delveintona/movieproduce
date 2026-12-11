@@ -6,7 +6,7 @@ import type { CastCall, Row } from "@/lib/types";
 import { koDate, shortDate, today } from "@/lib/schedule";
 import { BUCKET } from "@/lib/files";
 import { distanceLabel, MAX_SPOTS } from "@/lib/parking";
-import { longMap, shortMap } from "@/lib/maplink";
+import { longMap, secure, shortMap } from "@/lib/maplink";
 import { supplyLine } from "@/lib/supplies";
 import type { Nearby } from "@/lib/nearby";
 import { NearbyList } from "@/components/NearbyList";
@@ -201,10 +201,10 @@ export default function PersonalPage() {
                       <span className="ploc__tools">
                         <button className="btn btn--sm btn--quiet" onClick={async () => {
                           const sp = spotsOf(l);
-                          const [m, ...su] = await Promise.all([shortMap(key, placeQuery(l)), ...sp.map((s) => (s.url ? Promise.resolve(s.url) : shortMap(key, s.address ? `${s.name} ${s.address}` : s.name)))]);
+                          const [m, ...su] = await Promise.all([shortMap(key, placeQuery(l)), ...sp.map((s) => (s.url ? Promise.resolve(secure(s.url)!) : shortMap(key, s.address ? `${s.name} ${s.address}` : s.name)))]);
                           copyText([l.name, l.address, `지도: ${m}`, ...sp.map((s, i) => `주차${sp.length > 1 ? ` ${i + 1}` : ""}: ${s.name}${s.chosen ? " (확정)" : ""} ${su[i]}`), ...(l.supplies?.length ? ["", ...l.supplies.map(supplyLine)] : [])].filter((x) => x !== undefined && x !== null).join("\n"), "로케 정보를 복사했어요");
                         }}><Icon name="copy" size={16} /> 복사</button>
-                        <a className="btn btn--sm btn--quiet" href={mapUrl(placeQuery(l))} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
+                        <a className="btn btn--sm btn--quiet" href={mapUrl(l.address || l.name)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
                       </span>
                     </li>
                   ))}

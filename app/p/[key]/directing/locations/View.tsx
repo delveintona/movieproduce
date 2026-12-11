@@ -5,7 +5,7 @@ import type { Location, Scene, ShootDay, Supply } from "@/lib/types";
 import { Confirm, copyText, Drawer, Empty, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { distanceLabel, findParking, MAX_SPOTS, orderedSpots, parkingLine, spotMapUrl, spotQuery } from "@/lib/parking";
-import { shortMap } from "@/lib/maplink";
+import { longMap, secure, shortMap } from "@/lib/maplink";
 import { SUPPLY_KINDS, supplyLine } from "@/lib/supplies";
 import { findNearby, isStale } from "@/lib/nearby";
 import { NearbyList } from "@/components/NearbyList";
@@ -100,7 +100,7 @@ export default function Locations() {
   const scenesAt = (l: Location) => scenes.rows.filter((s) => s.location_id === l.id || (!!s.place && (s.place.includes(l.name) || l.name.includes(s.place))));
   const share = async (l: Location) => {
     const spots = orderedSpots(l.parking_spots).slice(0, MAX_SPOTS);
-    const [mapUrl, ...spotUrls] = await Promise.all([shortMap(key, placeQuery(l)), ...spots.map((s) => (s.url ? Promise.resolve(s.url) : shortMap(key, spotQuery(s))))]);
+    const [mapUrl, ...spotUrls] = await Promise.all([shortMap(key, placeQuery(l)), ...spots.map((s) => (s.url ? Promise.resolve(secure(s.url)!) : shortMap(key, spotQuery(s))))]);
     const lines = [`[${project.name}] 로케 안내`, "", `장소: ${l.name}`];
     if (l.address) lines.push(`주소: ${l.address}`);
     lines.push(`지도: ${mapUrl}`);
@@ -161,7 +161,7 @@ export default function Locations() {
   };
 
   const shown = filter === "전체" ? locs.rows : locs.rows.filter((l) => l.status === filter);
-  const mapUrl = (l: Location) => `https://map.naver.com/p/search/${encodeURIComponent(l.address || l.name)}`;
+  const mapUrl = (l: Location) => longMap(l.address || l.name);
 
   return (
     <main className="page">

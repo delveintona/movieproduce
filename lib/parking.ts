@@ -21,7 +21,7 @@ export function distanceLabel(m?: number) {
 }
 
 export const spotQuery = (s: ParkingSpot) => (s.address ? `${s.name} ${s.address}` : s.name);
-export const spotMapUrl = (s: ParkingSpot) => s.url || `https://map.naver.com/p/search/${encodeURIComponent(spotQuery(s))}`;
+export const spotMapUrl = (s: ParkingSpot) => (s.url ? s.url.replace(/^http:\/\//, "https://") : `https://map.kakao.com/link/search/${encodeURIComponent(s.address || s.name)}`);
 
 /** One line for the call sheet and the actor page. */
 export const parkingLine = (s: ParkingSpot) => [s.name, distanceLabel(s.distance) && `(${distanceLabel(s.distance)})`, s.note].filter(Boolean).join(" ");

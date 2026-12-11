@@ -1,14 +1,17 @@
 import { publicClient } from "./supabase";
 
-/** Map search for a place, used when no short link is available. */
-export const longMap = (q: string) => `https://map.naver.com/p/search/${encodeURIComponent(q)}`;
+/** Kakao Map search for a place or address, used when no short link is available. */
+export const longMap = (q: string) => `https://map.kakao.com/link/search/${encodeURIComponent(q.trim())}`;
+
+/** Kakao place pages come as http://; open them over https. */
+export const secure = (u?: string) => (u ? u.replace(/^http:\/\//, "https://") : u);
 
 const memo = new Map<string, string>();
 const id = (key: string, q: string) => `mp.m.${key}.${q.trim()}`;
 
 /**
  * A short map link for pasting into a group chat: https://calltime-film.vercel.app/m/6Kquaz
- * (the long Naver address turns Korean into %EC%84%9C…). Falls back to the long link when offline.
+ * (a map address with Korean in it turns into %EC%84%9C…). Falls back to the long link when offline.
  */
 export async function shortMap(key: string, q: string): Promise<string> {
   const query = q.trim();

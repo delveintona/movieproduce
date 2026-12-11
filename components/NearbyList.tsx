@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { distanceLabel } from "@/lib/parking";
 import { openAt, todayHours, type Nearby, type Place } from "@/lib/nearby";
+import { longMap, secure } from "@/lib/maplink";
 
 function Open({ p }: { p: Place }) {
   if (p.periods?.length === 1 && !p.periods[0].close) return <span className="nb__open is-on">24시간</span>;
@@ -16,7 +17,7 @@ function Row({ p }: { p: Place }) {
   return (
     <li className="nb__row">
       <span className="nb__main">
-        {p.url ? <a href={p.url} target="_blank" rel="noreferrer" className="nb__name">{p.name}</a> : <span className="nb__name">{p.name}</span>}
+        <a href={secure(p.url) || longMap(p.address ? `${p.name} ${p.address}` : p.name)} target="_blank" rel="noreferrer" className="nb__name">{p.name}</a>
         {p.kind && <span className="nb__kind">{p.kind}</span>}
       </span>
       <span className="nb__meta">
@@ -46,7 +47,7 @@ export function NearbyList({ n, finding, onRefresh, compact }: { n?: Nearby | nu
           {food.length > shown.length && <button className="btn btn--sm btn--quiet nb__more" onClick={() => setMore(true)}>식당 {food.length - shown.length}곳 더 보기</button>}
           <p className="nb__sub">편의점</p>
           {store.length ? <ul className="nb__list">{store.slice(0, 2).map((p, i) => <Row key={i} p={p} />)}</ul> : <p className="nb__empty">500m 안에 편의점이 없어요</p>}
-          {n?.source === "kakao" && !compact && <p className="nb__note">별점과 영업 시간은 구글 지도 키를 넣으면 함께 나와요.</p>}
+          {n?.source === "kakao" && <p className="nb__note">가게 이름을 누르면 카카오맵에서 별점과 영업시간을 볼 수 있어요.</p>}
         </>
       )}
       {onRefresh && <button className="btn btn--sm btn--quiet nb__again" onClick={onRefresh} disabled={finding}><Icon name="map" size={16} /> {finding ? "찾는 중" : "다시 찾기"}</button>}
