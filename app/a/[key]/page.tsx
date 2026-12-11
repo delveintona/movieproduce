@@ -13,6 +13,7 @@ import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { WhoAreYou } from "@/components/WhoAreYou";
 import { Loader } from "@/components/Loader";
+import { readCache, writeCache } from "@/lib/data";
 import { FileViewer } from "@/components/FileViewer";
 import { readViewer, saveViewer, viewerHeader, watermarkText, type Viewer } from "@/lib/viewer";
 
@@ -45,9 +46,14 @@ export default function PersonalPage() {
   /** The server only sends what the picked team may see, so reload whenever the team changes. */
   const load = useCallback(async () => {
     if (!who) return;
+    // Show this person's last-seen schedule at once (weak signal on set), then refresh it.
+    const ck = `actor.${who.name}`;
+    const cached = readCache<View>(key, ck);
+    if (cached) { setV(cached); setState("ok"); }
     const { data, error } = await db.rpc("actor_view", { p_key: key, p_name: who.name });
-    if (error) return setState("error");
+    if (error) { if (!cached) setState("error"); return; }
     if (!data) return setState("missing");
+    writeCache(key, ck, data);
     setV(data as View); setState("ok");
   }, [db, key, who]);
   useEffect(() => { load(); }, [load]);

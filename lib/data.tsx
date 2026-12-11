@@ -1,29 +1,78 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { projectClient } from "./supabase";
 import type { Project } from "./types";
 import { rememberProject } from "./local";
 
+/**
+ * Last-seen copy of everything, per production, on this device. Screens paint from it instantly and refresh
+ * behind the scenes, so a weak signal on set still shows the call sheet.
+ */
+const cacheKey = (k: string, t: string) => `mp.c.${k}.${t}`;
+const mem = new Map<string, unknown>();
+export function readCache<T>(k: string, t: string): T | undefined {
+  const id = cacheKey(k, t);
+  if (mem.has(id)) return mem.get(id) as T;
+  if (typeof window === "undefined") return undefined;
+  try { const v = localStorage.getItem(id); if (v) { const p = JSON.parse(v); mem.set(id, p); return p as T; } } catch {}
+  return undefined;
+}
+export function writeCache(k: string, t: string, v: unknown) {
+  const id = cacheKey(k, t);
+  mem.set(id, v);
+  try { localStorage.setItem(id, JSON.stringify(v)); } catch { /* storage full: the memory copy still works */ }
+}
+
+/** Default sort per table, shared by the screens and the background warm-up so both fill the same cache entry. */
+const ORDERS: [string, { col: string; asc?: boolean }[]][] = [
+  ["shoot_days", [{ col: "date" }]], ["shoot_days", [{ col: "day_no" }]], ["scenes", [{ col: "sort" }, { col: "created_at" }]],
+  ["cuts", [{ col: "sort" }, { col: "cut_no" }]], ["people", [{ col: "sort" }, { col: "created_at" }]], ["locations", [{ col: "created_at" }]],
+  ["events", [{ col: "date" }, { col: "start_time" }]], ["availability", [{ col: "date" }]], ["files", [{ col: "created_at", asc: false }]],
+];
+const orderSig = (o: { col: string; asc?: boolean }[]) => o.map((x) => `${x.col}${x.asc === false ? "-" : ""}`).join(",");
+const tableKey = (table: string, order: { col: string; asc?: boolean }[]) => `${table}|${orderSig(order)}`;
+
+async function fetchRows(db: SupabaseClient, table: string, order: { col: string; asc?: boolean }[]) {
+  let q = db.from(table).select("*");
+  order.forEach((o) => { q = q.order(o.col, { ascending: o.asc !== false }); });
+  return q;
+}
+
+function warmTables(db: SupabaseClient, key: string) {
+  for (const [table, order] of ORDERS) {
+    fetchRows(db, table, order).then(({ data, error }) => { if (!error && data) writeCache(key, tableKey(table, order), data); });
+  }
+}
+
 type Ctx = { project: Project; db: SupabaseClient; key: string; base: string; rename: (n: string) => Promise<void> };
 const ProjectCtx = createContext<Ctx | null>(null);
 
 export function ProjectProvider({ accessKey, children, fallback }: { accessKey: string; children: React.ReactNode; fallback: (state: "loading" | "missing" | "error", retry: () => void) => React.ReactNode }) {
-  const db = projectClient(accessKey);
+  const db = useMemo(() => projectClient(accessKey), [accessKey]);
   const [project, setProject] = useState<Project | null>(null);
   const [state, setState] = useState<"loading" | "missing" | "error" | "ok">("loading");
 
   const load = useCallback(async () => {
-    setState("loading");
+    const cached = readCache<Project>(accessKey, "project");
+    if (cached) { setProject(cached); setState("ok"); } else setState("loading");
     const { data, error } = await db.from("projects").select("*").maybeSingle();
-    if (error) return setState("error");
+    if (error) { if (!cached) setState("error"); return; }
     if (!data) return setState("missing");
     setProject(data as Project);
+    writeCache(accessKey, "project", data);
     rememberProject(accessKey, data.name, data.id);
     setState("ok");
   }, [db, accessKey]);
 
   useEffect(() => { load(); }, [load]);
+  // Once the screen is up, quietly fetch what the other tabs need so they open with data already there.
+  useEffect(() => {
+    if (state !== "ok") return;
+    const idle = (window as any).requestIdleCallback || ((f: () => void) => setTimeout(f, 800));
+    const id = idle(() => warmTables(db, accessKey));
+    return () => ((window as any).cancelIdleCallback || clearTimeout)(id);
+  }, [state, db, accessKey]);
 
   const rename = async (name: string) => {
     if (!project) return;
@@ -44,19 +93,22 @@ export function useProject() {
 
 /** Rows of one table for the current production, with optimistic writes. */
 export function useRows<T extends { id: string }>(table: string, order: { col: string; asc?: boolean }[] = [{ col: "created_at" }]) {
-  const { db, project } = useProject();
-  const [rows, setRows] = useState<T[]>([]);
-  const [status, setStatus] = useState<"loading" | "ok" | "error">("loading");
+  const { db, project, key } = useProject();
   const orderRef = useRef(order);
+  const ck = tableKey(table, order);
+  // Paint the last-seen rows on the first frame; the fresh copy replaces them a moment later.
+  const [rows, setRowsRaw] = useState<T[]>(() => readCache<T[]>(key, ck) || []);
+  const [status, setStatus] = useState<"loading" | "ok" | "error">(() => (readCache<T[]>(key, ck) ? "ok" : "loading"));
+  const setRows: React.Dispatch<React.SetStateAction<T[]>> = useCallback((v) => {
+    setRowsRaw((prev) => { const next = typeof v === "function" ? (v as (p: T[]) => T[])(prev) : v; writeCache(key, ck, next); return next; });
+  }, [key, ck]);
 
   const reload = useCallback(async () => {
-    let q = db.from(table).select("*");
-    orderRef.current.forEach((o) => { q = q.order(o.col, { ascending: o.asc !== false }); });
-    const { data, error } = await q;
-    if (error) { setStatus("error"); return; }
+    const { data, error } = await fetchRows(db, table, orderRef.current);
+    if (error) { if (!readCache(key, ck)) setStatus("error"); return; }
     setRows((data || []) as T[]);
     setStatus("ok");
-  }, [db, table]);
+  }, [db, table, key, ck, setRows]);
 
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => {

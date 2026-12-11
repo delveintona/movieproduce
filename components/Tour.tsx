@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 
 /** One stop of the walk-through. `path` is relative to the project (e.g. "/directing/schedule"); home steps have none. */
 export type Step = { path?: string; target: string; title: string; body: string };
@@ -36,6 +37,8 @@ export function startTour(name: "home" | "project", base?: string) {
  * Mounted on the home page and inside every project page; the current step lives in sessionStorage so it survives page loads.
  */
 export function Tour({ base }: { base?: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [saved, setSaved] = useState<Saved | null>(null);
   const [box, setBox] = useState<DOMRect | null>(null);
   const read = useCallback(() => { try { setSaved(JSON.parse(sessionStorage.getItem(STORE) || "null")); } catch { setSaved(null); } }, []);
@@ -56,15 +59,15 @@ export function Tour({ base }: { base?: string }) {
     const next = { ...saved, i };
     sessionStorage.setItem(STORE, JSON.stringify(next));
     const s = steps[i];
-    if (s.path && base && !location.pathname.startsWith(base + s.path)) { location.href = base + s.path; return; }
     setSaved(next);
+    if (s.path && base && !location.pathname.startsWith(base + s.path)) router.push(base + s.path);
   };
   const close = () => { sessionStorage.removeItem(STORE); setSaved(null); };
 
   // Walk to the step's page, then find its target (pages load data first, so keep looking for a few seconds).
   useLayoutEffect(() => {
     if (!here || !step) return;
-    if (step.path && base && !location.pathname.startsWith(base + step.path)) { location.href = base + step.path; return; }
+    if (step.path && base && !pathname.startsWith(base + step.path)) { router.push(base + step.path); return; }
     let off = false, tries = 0, el: Element | null = null;
     const place = () => { if (!off && el) setBox(el.getBoundingClientRect()); };
     const find = () => {
@@ -79,7 +82,7 @@ export function Tour({ base }: { base?: string }) {
     find();
     window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
     return () => { off = true; window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
-  }, [here, step, base]);
+  }, [here, step, base, pathname, router]);
 
   useEffect(() => {
     if (!here) return;
