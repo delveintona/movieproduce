@@ -1,12 +1,8 @@
-"use client";
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useProject } from "@/lib/data";
-import { Skeleton } from "@/components/ui";
+import View from "./View";
 
-export default function DirectingHome() {
-  const { base } = useProject();
-  const router = useRouter();
-  useEffect(() => { router.replace(`${base}/directing/callsheet`); }, [base, router]);
-  return <main className="page"><Skeleton /></main>;
-}
+// The screen itself is client-side and fetches its own data, so the page shell can be a static file on the CDN:
+// built on first visit, then served instantly (and prefetched before a tap).
+export const dynamicParams = true;
+export function generateStaticParams() { return []; }
+
+export default function Page() { return <View />; }
