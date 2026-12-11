@@ -121,8 +121,8 @@ export async function POST(req: Request) {
     }
     // Up to 45 restaurants nearby, then keep the ones that suit a crew's meal (see lib/crewfood.ts).
     const [all, storeRaw] = await Promise.all([kakaoNearby(at, "FD6", FOOD_RADIUS, 15, kakaoKey!, 3), kakaoNearby(at, "CS2", STORE_RADIUS, 4, kakaoKey!)]);
-    const scored = all.filter((p) => !/구내식당/.test(`${p.category} ${p.name}`)).map((p) => ({ ...p, ...crewFit(p.category, p.name) }));
-    const food = rankCrewFood(scored, 6).map(({ category, tier, why, ...p }) => ({ ...p, ...(why ? { note: why } : {}) }));
+    const scored = all.filter((p) => !/구내식당/.test(`${p.category} ${p.name}`)).map((p) => ({ ...p, ...crewFit(p.category, p.name, p.phone) }));
+    const food = rankCrewFood(scored, 6).map(({ category, tier, why, score, ...p }) => ({ ...p, ...(why ? { note: why } : {}) }));
     const store = storeRaw.map(({ category, ...p }) => p);
     const out: Nearby = { at: new Date().toISOString(), source: "kakao", rule: "crew", food, store };
     return NextResponse.json(out);
