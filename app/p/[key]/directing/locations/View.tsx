@@ -1,10 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { askAI, useProject, useRows } from "@/lib/data";
-import type { Location, Scene, ShootDay } from "@/lib/types";
+import type { Location, Scene, ShootDay, Supply } from "@/lib/types";
 import { Confirm, copyText, Drawer, Empty, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { distanceLabel, findParking, orderedSpots, parkingLine, spotMapUrl, type ParkingSpot } from "@/lib/parking";
+import { distanceLabel, findParking, MAX_SPOTS, orderedSpots, parkingLine, spotMapUrl, spotQuery } from "@/lib/parking";
+import { shortMap } from "@/lib/maplink";
+import { SUPPLY_KINDS, supplyLine } from "@/lib/supplies";
 import { shortDate } from "@/lib/schedule";
 import { shareText } from "@/lib/share";
 
@@ -13,7 +15,7 @@ const blank = { name: "", address: "", status: "후보", contact_name: "", conta
 
 export default function Locations() {
   const locs = useRows<Location>("locations");
-  const { project } = useProject();
+  const { project, key } = useProject();
   const scenes = useRows<Scene>("scenes", [{ col: "sort" }, { col: "created_at" }]);
   const days = useRows<ShootDay>("shoot_days", [{ col: "day_no" }]);
   const [open, setOpen] = useState(false);
@@ -24,6 +26,28 @@ export default function Locations() {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("전체");
   const [finding, setFinding] = useState<Record<string, boolean>>({});
+  const [supFor, setSupFor] = useState<Location | null>(null);
+  const [sup, setSup] = useState<Supply[]>([]);
+
+  /** Short map links are made ahead of time, so sharing on a phone happens on the same tap. */
+  const placeQuery = (l: Location) => (l.address ? `${l.name} ${l.address}` : l.name);
+  const spotNeedsLink = (s: { url?: string }) => !s.url;
+  useEffect(() => {
+    for (const l of locs.rows) {
+      shortMap(key, placeQuery(l));
+      for (const s of orderedSpots(l.parking_spots).slice(0, MAX_SPOTS)) if (spotNeedsLink(s)) shortMap(key, spotQuery(s));
+    }
+  }, [locs.rows, key]);
+
+  const openSupplies = (l: Location) => { setSupFor(l); setSup(l.supplies?.length ? l.supplies.map((s) => ({ ...s })) : []); setOpen(false); setPaste(false); };
+  const setRow = (i: number, patch: Partial<Supply>) => setSup((list) => list.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  const saveSupplies = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supFor) return;
+    const clean = sup.map((s) => ({ what: s.what.trim(), when: s.when?.trim() || "", where: s.where?.trim() || "", who: s.who?.trim() || "" })).filter((s) => s.what);
+    try { await locs.update(supFor.id, { supplies: clean } as any); toast(clean.length ? `${supFor.name} 준비 ${clean.length}가지를 저장했어요.` : "준비 항목을 비웠어요."); setSupFor(null); }
+    catch { toast("저장하지 못했어요."); }
+  };
 
   /** Looks up parking around one place and keeps the list on the location. */
   const lookup = async (l: Pick<Location, "id" | "name" | "address">, quiet = false) => {
@@ -52,18 +76,20 @@ export default function Locations() {
 
   /** Scenes shot at this place, with the shoot day when one is planned. */
   const scenesAt = (l: Location) => scenes.rows.filter((s) => s.location_id === l.id || (!!s.place && (s.place.includes(l.name) || l.name.includes(s.place))));
-  const share = (l: Location) => {
-    const mapUrl = `https://map.naver.com/p/search/${encodeURIComponent(l.address || l.name)}`;
-    const spots = orderedSpots(l.parking_spots);
-    const park: ParkingSpot | undefined = spots.find((s) => s.chosen) || spots[0];
+  const share = async (l: Location) => {
+    const spots = orderedSpots(l.parking_spots).slice(0, MAX_SPOTS);
+    const [mapUrl, ...spotUrls] = await Promise.all([shortMap(key, placeQuery(l)), ...spots.map((s) => (s.url ? Promise.resolve(s.url) : shortMap(key, spotQuery(s))))]);
     const lines = [`[${project.name}] 로케 안내`, "", `장소: ${l.name}`];
     if (l.address) lines.push(`주소: ${l.address}`);
     lines.push(`지도: ${mapUrl}`);
-    if (park) {
-      lines.push("", `주차: ${parkingLine(park)}${park.chosen ? "" : " (확정 전)"}`);
-      if (park.address) lines.push(`주차장 주소: ${park.address}`);
-      lines.push(`주차장 지도: ${spotMapUrl(park)}`);
+    if (spots.length) {
+      lines.push("", spots.some((s) => s.chosen) ? "주차" : "주차 (확정 전)");
+      spots.forEach((s, i) => lines.push(`${i + 1}. ${parkingLine(s)}${s.chosen ? " (확정)" : ""}`, `   ${spotUrls[i]}`));
     } else if (l.parking) lines.push("", `주차: ${l.parking}`);
+    if (l.supplies?.length) {
+      lines.push("", "식사·물·간식");
+      for (const s of l.supplies) lines.push(supplyLine(s));
+    }
     const sc = scenesAt(l);
     if (sc.length) {
       lines.push("", "촬영 씬");
@@ -123,14 +149,34 @@ export default function Locations() {
           <p className="muted">헌팅한 곳을 후보로 넣고, 섭외되면 확정으로 바꾸세요. 주소를 넣으면 주변 주차장을 알아서 찾아 둬요.</p>
         </div>
         <div className="btnrow">
-          <button className="btn" onClick={() => { setPaste((v) => !v); setOpen(false); }}><Icon name="wand" size={18} /> 헌팅 메모 붙여넣기</button>
-          <button className="btn btn--primary" onClick={() => { setOpen((v) => !v); setPaste(false); setEditId(null); setForm(blank); }}><Icon name="plus" size={18} /> 장소 추가</button>
+          <button className="btn" onClick={() => { setPaste((v) => !v); setOpen(false); setSupFor(null); }}><Icon name="wand" size={18} /> 헌팅 메모 붙여넣기</button>
+          <button className="btn btn--primary" onClick={() => { setOpen((v) => !v); setPaste(false); setSupFor(null); setEditId(null); setForm(blank); }}><Icon name="plus" size={18} /> 장소 추가</button>
         </div>
       </div>
 
       <Drawer open={paste} title="헌팅 메모 붙여넣기" onClose={() => setPaste(false)}>
         <textarea className="input textarea" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={"장소 이름, 주소, 주차, 화장실, 담당자 연락처"} />
         <div className="btnrow"><button className="btn btn--primary" onClick={importText} disabled={busy}>{busy ? "정리하는 중" : "장소로 넣기"}</button></div>
+      </Drawer>
+
+      <Drawer open={!!supFor} title={supFor ? `${supFor.name} 식사·물·간식` : "식사·물·간식"} onClose={() => setSupFor(null)}>
+        <form onSubmit={saveSupplies} className="supform">
+          <div className="supform__quick" role="group" aria-label="자주 쓰는 항목 넣기">
+            {SUPPLY_KINDS.map((k) => <button type="button" key={k} className="chipbtn" onClick={() => setSup((list) => [...list, { what: k, when: "", where: "", who: "" }])}><Icon name="plus" size={14} /> {k}</button>)}
+          </div>
+          {sup.length === 0 && <p className="muted small">위에서 고르거나 직접 넣으세요. 예: 점심 12:30, 근처 ○○식당, 제작부</p>}
+          {sup.map((s, i) => (
+            <fieldset key={i} className="suprow">
+              <legend className="sr-only">{s.what || "항목"} {i + 1}</legend>
+              <Field label="무엇"><input className="input" value={s.what} onChange={(e) => setRow(i, { what: e.target.value })} placeholder="점심" /></Field>
+              <Field label="언제"><input className="input" value={s.when || ""} onChange={(e) => setRow(i, { when: e.target.value })} placeholder="12:30" /></Field>
+              <Field label="어디서"><input className="input" value={s.where || ""} onChange={(e) => setRow(i, { where: e.target.value })} placeholder="근처 ○○식당, 도보 3분" /></Field>
+              <Field label="누가 준비"><input className="input" value={s.who || ""} onChange={(e) => setRow(i, { who: e.target.value })} placeholder="제작부" /></Field>
+              <button type="button" className="iconbtn suprow__x" aria-label={`${s.what || "항목"} 빼기`} onClick={() => setSup((list) => list.filter((_, j) => j !== i))}><Icon name="x" size={16} /></button>
+            </fieldset>
+          ))}
+          <div className="btnrow"><button className="btn btn--primary">저장</button><button type="button" className="btn" onClick={() => setSupFor(null)}>닫기</button></div>
+        </form>
       </Drawer>
 
       <Drawer open={open} title={editId ? "장소 고치기" : "장소 추가"} onClose={() => { setOpen(false); setEditId(null); }}>
@@ -187,11 +233,22 @@ export default function Locations() {
               {l.facilities ? <><dt>시설</dt><dd>{l.facilities}</dd></> : null}
               {l.note ? <><dt>메모</dt><dd>{l.note}</dd></> : null}
             </dl>
+            <div className="sup">
+              <h3 className="sup__title"><Icon name="cup" size={16} /> 식사·물·간식</h3>
+              {l.supplies?.length ? (
+                <ul className="sup__list">
+                  {l.supplies.map((s, i) => (
+                    <li key={i}><span className="sup__what">{s.what}</span><span className="sup__when">{s.when || "시간 미정"}</span><span className="sup__where">{[s.where, s.who && `${s.who} 준비`].filter(Boolean).join(", ") || "장소 미정"}</span></li>
+                  ))}
+                </ul>
+              ) : <p className="sup__empty">언제 어디서 먹고 마시는지 적어 두면 다들 미리 알 수 있어요.</p>}
+              <button className="btn btn--sm btn--quiet sup__edit" onClick={() => openSupplies(l)}><Icon name={l.supplies?.length ? "edit" : "plus"} size={16} /> {l.supplies?.length ? "준비 고치기" : "준비 넣기"}</button>
+            </div>
             {(l.parking_spots || []).length > 0 && (
               <div className="park">
                 <h3 className="park__title"><Icon name="car" size={16} /> 근처 주차장</h3>
                 <ol className="park__list">
-                  {orderedSpots(l.parking_spots).slice(0, 4).map((s, i) => (
+                  {orderedSpots(l.parking_spots).slice(0, MAX_SPOTS).map((s, i) => (
                     <li key={i} data-chosen={s.chosen ? "1" : "0"}>
                       <a href={spotMapUrl(s)} target="_blank" rel="noreferrer" className="park__name">{s.name}</a>
                       {s.distance ? <span className="park__dist mono">{distanceLabel(s.distance)}</span> : null}
@@ -205,7 +262,7 @@ export default function Locations() {
             <div className="loc__tools">
               <button className="btn btn--sm" onClick={() => share(l)}><Icon name="share" size={16} /> 로케 공유</button>
               <a className="btn btn--sm btn--quiet" href={mapUrl(l)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
-              {l.address && <button className="btn btn--sm btn--quiet" onClick={() => copyText(l.address!, "주소를 복사했어요")}><Icon name="copy" size={16} /> 주소 복사</button>}
+              <button className="btn btn--sm btn--quiet" onClick={async () => copyText([l.name, l.address, await shortMap(key, placeQuery(l))].filter(Boolean).join("\n"), "주소와 지도 링크를 복사했어요")}><Icon name="copy" size={16} /> 주소·지도 복사</button>
               <button className="btn btn--sm btn--quiet" onClick={() => lookup(l)} disabled={finding[l.id]}><Icon name="car" size={16} /> {finding[l.id] ? "주차장 찾는 중" : (l.parking_spots || []).length ? "주차장 다시 찾기" : "주차장 찾기"}</button>
               <span className="loc__right">
                 <button className="iconbtn" aria-label={`${l.name} 고치기`} onClick={() => { setEditId(l.id); setOpen(true); setForm(Object.fromEntries(Object.keys(blank).map((k) => [k, (l as any)[k] ?? ""])) as any); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Icon name="edit" size={18} /></button>

@@ -20,10 +20,14 @@ export function distanceLabel(m?: number) {
   return walk <= 20 ? `${d}, 걸어서 ${walk}분` : d;
 }
 
-export const spotMapUrl = (s: ParkingSpot) => s.url || `https://map.naver.com/p/search/${encodeURIComponent(s.address ? `${s.name} ${s.address}` : s.name)}`;
+export const spotQuery = (s: ParkingSpot) => (s.address ? `${s.name} ${s.address}` : s.name);
+export const spotMapUrl = (s: ParkingSpot) => s.url || `https://map.naver.com/p/search/${encodeURIComponent(spotQuery(s))}`;
 
 /** One line for the call sheet and the actor page. */
 export const parkingLine = (s: ParkingSpot) => [s.name, distanceLabel(s.distance) && `(${distanceLabel(s.distance)})`, s.note].filter(Boolean).join(" ");
+
+/** How many parking spots a location shows: the confirmed one first, then the nearest. */
+export const MAX_SPOTS = 2;
 
 /** The confirmed spot first, then the rest by distance. */
 export const orderedSpots = (spots?: ParkingSpot[] | null) => [...(spots || [])].sort((a, b) => Number(!!b.chosen) - Number(!!a.chosen));

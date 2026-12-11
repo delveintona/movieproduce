@@ -804,3 +804,27 @@ select.input { padding-right: var(--space-xl); }
   .os__scale strong { font-size: 1.2rem; }
   .os__top { display: none !important; }
 }
+
+/* ---------- 로케: 식사·물·간식 ---------- */
+.sup { display: grid; gap: var(--space-2xs); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-input); background: var(--color-memo); border: var(--rule-hair) solid var(--color-memo-rule); }
+.sup__title { display: flex; align-items: center; gap: var(--space-2xs); margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); }
+.sup__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: var(--space-2xs) var(--space-sm); align-items: baseline; font-size: var(--text-sm); }
+.sup__list li { display: contents; }
+.sup__what { font-weight: 600; }
+.sup__when { color: var(--color-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sup__where { overflow-wrap: anywhere; }
+.sup__empty { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.sup__edit { justify-self: start; }
+.supform { display: grid; gap: var(--space-md); }
+.supform__quick { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.chipbtn { display: inline-flex; align-items: center; gap: var(--space-3xs); min-height: 36px; padding: 0 var(--space-sm); border-radius: var(--radius-pill); border: var(--rule-hair) solid var(--color-rule); background: var(--color-sheet); color: var(--color-ink); font: inherit; font-size: var(--text-sm); cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.chipbtn:hover { background: var(--color-paper-2); }
+.chipbtn:active { transform: scale(0.96); }
+.chipbtn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; transition: none; }
+.suprow { position: relative; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-input); margin: 0; padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-sm); display: grid; grid-template-columns: 6em 6em minmax(0, 1fr) 7em; gap: var(--space-xs); background: var(--color-sheet); animation: rise var(--dur-short) var(--ease-glide) both; }
+.suprow__x { position: absolute; top: var(--space-2xs); right: var(--space-2xs); }
+@media (max-width: 40rem) {
+  .suprow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .suprow { animation: none; } }
+.ploc__sup { margin-top: var(--space-2xs); padding-top: var(--space-2xs); border-top: var(--rule-hair) dashed var(--color-rule); }

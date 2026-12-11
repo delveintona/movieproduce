@@ -5,7 +5,10 @@ import { actorClient } from "@/lib/supabase";
 import type { CastCall, Row } from "@/lib/types";
 import { koDate, shortDate, today } from "@/lib/schedule";
 import { BUCKET } from "@/lib/files";
-import { distanceLabel } from "@/lib/parking";
+import { distanceLabel, MAX_SPOTS } from "@/lib/parking";
+import { longMap, shortMap } from "@/lib/maplink";
+import { supplyLine } from "@/lib/supplies";
+import type { Supply } from "@/lib/types";
 import { propNames } from "@/lib/props";
 import { copyText, Empty, ErrorBox, Skeleton } from "@/components/ui";
 import { saveIcs, type CalItem } from "@/lib/kakao";
@@ -19,20 +22,23 @@ import { FileViewer } from "@/components/FileViewer";
 import { readViewer, saveViewer, viewerHeader, watermarkText, type Viewer } from "@/lib/viewer";
 
 type Day = { day_no: number; date: string | null; status: string; title?: string; call_time?: string; assembly?: string; assembly_address?: string; parking?: string; notice?: string; prep?: string; props_list?: string; rows?: Row[]; cast?: CastCall[] };
-type Spot = { name: string; address?: string; distance?: number };
+type Spot = { name: string; address?: string; distance?: number; url?: string; chosen?: boolean; note?: string };
 type Person = { name: string; dept: string; role?: string; character?: string };
 type View = {
   project: { name: string };
   people: Person[];
   days: Day[];
-  locations: { name: string; address?: string; spot?: Spot | null }[];
+  locations: { name: string; address?: string; spot?: Spot | null; spots?: Spot[]; supplies?: Supply[] }[];
   scenes: { scene_no: string; place?: string; props?: string; cast?: string[] }[];
   files: { name: string; path: string; kind: string; mime?: string | null; scene_no?: string | null; created_at: string }[];
   me?: { known: boolean; dept?: string; script: boolean; board: boolean } | null;
 };
 type FileItem = View["files"][number];
 
-const mapUrl = (q: string) => `https://map.naver.com/p/search/${encodeURIComponent(q)}`;
+const mapUrl = longMap;
+const placeQuery = (l: { name: string; address?: string }) => (l.address ? `${l.name} ${l.address}` : l.name);
+/** Up to two spots, the confirmed one first (older servers send only one). */
+const spotsOf = (l: View["locations"][number]) => (l.spots?.length ? l.spots : l.spot ? [l.spot] : []).slice(0, MAX_SPOTS);
 
 export default function PersonalPage() {
   const { key } = useParams<{ key: string }>();
@@ -182,11 +188,20 @@ export default function PersonalPage() {
                       <div className="ploc__main">
                         <span className="strong">{l.name}</span>
                         {l.address && <span className="muted">{l.address}</span>}
-                        {l.spot?.name && <span className="ploc__park"><Icon name="car" size={16} /> 주차: {l.spot.name}{l.spot.distance != null ? ` (${distanceLabel(l.spot.distance)})` : ""}</span>}
+                        {spotsOf(l).map((s, i) => <span key={i} className="ploc__park"><Icon name="car" size={16} /> 주차{spotsOf(l).length > 1 ? ` ${i + 1}` : ""}: {s.name}{s.distance ? ` (${distanceLabel(s.distance)})` : ""}{s.chosen ? " 확정" : ""}</span>)}
+                        {l.supplies?.length ? (
+                          <ul className="sup__list ploc__sup" aria-label={`${l.name} 식사·물·간식`}>
+                            {l.supplies.map((s, i) => <li key={i}><span className="sup__what">{s.what}</span><span className="sup__when">{s.when || "시간 미정"}</span><span className="sup__where">{[s.where, s.who && `${s.who} 준비`].filter(Boolean).join(", ") || "장소 미정"}</span></li>)}
+                          </ul>
+                        ) : null}
                       </div>
                       <span className="ploc__tools">
-                        <button className="btn btn--sm btn--quiet" onClick={() => copyText([l.name, l.address, l.spot?.name && `주차 ${l.spot.name}${l.spot.address ? ` (${l.spot.address})` : ""}`, mapUrl(l.address || l.name)].filter(Boolean).join("\n"), "로케 정보를 복사했어요")}><Icon name="copy" size={16} /> 복사</button>
-                        <a className="btn btn--sm btn--quiet" href={mapUrl(l.address || l.name)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
+                        <button className="btn btn--sm btn--quiet" onClick={async () => {
+                          const sp = spotsOf(l);
+                          const [m, ...su] = await Promise.all([shortMap(key, placeQuery(l)), ...sp.map((s) => (s.url ? Promise.resolve(s.url) : shortMap(key, s.address ? `${s.name} ${s.address}` : s.name)))]);
+                          copyText([l.name, l.address, `지도: ${m}`, ...sp.map((s, i) => `주차${sp.length > 1 ? ` ${i + 1}` : ""}: ${s.name}${s.chosen ? " (확정)" : ""} ${su[i]}`), ...(l.supplies?.length ? ["", ...l.supplies.map(supplyLine)] : [])].filter((x) => x !== undefined && x !== null).join("\n"), "로케 정보를 복사했어요");
+                        }}><Icon name="copy" size={16} /> 복사</button>
+                        <a className="btn btn--sm btn--quiet" href={mapUrl(placeQuery(l))} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
                       </span>
                     </li>
                   ))}

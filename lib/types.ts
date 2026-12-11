@@ -14,7 +14,11 @@ export type Location = {
   id: string; project_id: string; name: string; address?: string | null; status: string;
   contact_name?: string | null; contact_phone?: string | null; parking?: string | null; facilities?: string | null; note?: string | null;
   parking_spots?: import("./parking").ParkingSpot[] | null;
+  supplies?: Supply[] | null;
 };
+
+/** Something prepared for the crew at a location: a meal, water, snacks. */
+export type Supply = { what: string; when?: string; where?: string; who?: string };
 
 export type Scene = {
   id: string; project_id: string; scene_no: string; location_id?: string | null; place?: string | null;
