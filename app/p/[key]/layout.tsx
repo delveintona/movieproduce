@@ -6,6 +6,7 @@ import { Logo } from "@/components/Logo";
 import { copyText, ErrorBox, Skeleton } from "@/components/ui";
 import { useEffect, useState } from "react";
 import { WhoAreYou } from "@/components/WhoAreYou";
+import { Loader } from "@/components/Loader";
 import { startTour, Tour } from "@/components/Tour";
 import { readViewer, saveViewer, type Viewer } from "@/lib/viewer";
 
@@ -55,7 +56,7 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
       accessKey={key}
       fallback={(state, retry) => (
         <main className="page">
-          {state === "loading" && <Skeleton rows={5} />}
+          {state === "loading" && <Loader />}
           {state === "error" && <ErrorBox retry={retry} />}
           {state === "missing" && (
             <div className="empty">

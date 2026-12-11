@@ -57,9 +57,16 @@ export function Toaster() {
 
 /** Inline disclosure panel: the form opens in place, no modal. */
 export function Drawer({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
-  if (!open) return null;
+  // Stay on screen a moment after closing so the panel can fold away instead of vanishing.
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) return setShown(true);
+    const t = setTimeout(() => setShown(false), 180);
+    return () => clearTimeout(t);
+  }, [open]);
+  if (!open && !shown) return null;
   return (
-    <section className="panel" aria-label={title}>
+    <section className={`panel${open ? "" : " is-leaving"}`} aria-label={title}>
       <header className="panel__head">
         <h3>{title}</h3>
         <button className="iconbtn" onClick={onClose} aria-label="닫기"><Icon name="close" /></button>

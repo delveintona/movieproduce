@@ -72,10 +72,11 @@ export function Tour({ base }: { base?: string }) {
       el = document.querySelector(step.target);
       if (!el && tries++ < 30) return void setTimeout(find, 150);
       if (!el) el = document.querySelector("main h1");
-      el?.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+      // Scroll smoothly and let the highlight follow; it glides from the last spot instead of blinking.
+      el?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       requestAnimationFrame(place);
     };
-    setBox(null); find();
+    find();
     window.addEventListener("resize", place); window.addEventListener("scroll", place, true);
     return () => { off = true; window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [here, step, base]);
@@ -97,10 +98,13 @@ export function Tour({ base }: { base?: string }) {
     <div className="tour" role="dialog" aria-modal="true" aria-labelledby="tour-t">
       <div className="tour__catch" onClick={(e) => e.stopPropagation()} />
       {box && <div className="tour__hole" style={{ top: box.top - pad, left: box.left - pad, width: box.width + pad * 2, height: box.height + pad * 2 }} />}
-      <div className={`tour__tip${below ? "" : " tour__tip--up"}`} style={{ top: tipTop }}>
-        <p className="tour__count mono">{saved.i + 1} / {steps.length}</p>
-        <h2 id="tour-t">{step.title}</h2>
-        <p>{step.body}</p>
+      <div className={`tour__tip${below ? "" : " tour__tip--up"}${box ? "" : " is-waiting"}`} style={{ top: tipTop }}>
+        <div className="tour__dots" aria-hidden="true">{steps.map((_, i) => <span key={i} className={i === saved.i ? "is-on" : i < saved.i ? "is-done" : ""} />)}</div>
+        <p className="visually-hidden">{saved.i + 1} / {steps.length}</p>
+        <div key={saved.i} className="tour__text">
+          <h2 id="tour-t">{step.title}</h2>
+          <p>{step.body}</p>
+        </div>
         <div className="tour__btns">
           <button className="btn btn--quiet btn--sm" onClick={close}>그만 보기</button>
           <span className="tour__nav">

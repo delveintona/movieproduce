@@ -12,6 +12,7 @@ import { saveIcs, type CalItem } from "@/lib/kakao";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { WhoAreYou } from "@/components/WhoAreYou";
+import { Loader } from "@/components/Loader";
 import { FileViewer } from "@/components/FileViewer";
 import { readViewer, saveViewer, viewerHeader, watermarkText, type Viewer } from "@/lib/viewer";
 
@@ -63,7 +64,7 @@ export default function PersonalPage() {
 
   if (who === undefined) return null;
   if (!who) return <WhoAreYou title="처음 한 번만 알려 주세요" body="이름을 적으면 내 일정과 로케, 소품, 대본이 나와요. 연락처에 올라간 이름 그대로 적어 주세요." onDone={enter} />;
-  if (state === "loading") return <main className="page"><Skeleton rows={6} /></main>;
+  if (state === "loading") return <main className="page"><Loader label="내 일정을 불러오는 중" /></main>;
   if (state === "error") return <main className="page"><ErrorBox retry={load} /></main>;
   if (state === "missing" || !v) return <main className="page"><Empty title="이 링크로는 작품을 찾을 수 없어요" body="연출팀에게 개인용 링크를 다시 받아 주세요." /></main>;
 
