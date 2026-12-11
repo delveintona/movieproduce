@@ -1,4 +1,7 @@
-export type Project = { id: string; name: string; access_key: string; actor_key?: string; director?: string | null; producer?: string | null };
+export type Project = { id: string; name: string; access_key: string; actor_key?: string; director?: string | null; producer?: string | null; brief?: Brief | null };
+
+/** The one-page production summary: free text per field, all optional. */
+export type Brief = Partial<Record<string, string>>;
 
 export const DEPTS = ["연출부", "제작부", "촬영부", "조명부", "미술부", "분장·의상", "동시녹음", "배우", "기타"] as const;
 

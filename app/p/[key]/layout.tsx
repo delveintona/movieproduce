@@ -1,5 +1,5 @@
 "use client";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { ProjectProvider, useProject } from "@/lib/data";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
@@ -7,11 +7,12 @@ import { copyText, ErrorBox, Skeleton } from "@/components/ui";
 import { useEffect, useState } from "react";
 import { WhoAreYou } from "@/components/WhoAreYou";
 import { Loader } from "@/components/Loader";
-import { startTour, Tour } from "@/components/Tour";
+import { Tour } from "@/components/Tour";
 import { readViewer, saveViewer, type Viewer } from "@/lib/viewer";
 
 function Bar() {
   const { project, key, base } = useProject();
+  const path = usePathname();
   const share = () => copyText(`${location.origin}/p/${key}`, "연출·제작 링크를 복사했어요. 이 링크로는 모든 내용을 보고 고칠 수 있어요. 연출팀과 제작팀에게만 보내 주세요.");
   const shareActor = () => project.actor_key ? copyText(`${location.origin}/a/${project.actor_key}`, "개인용 링크를 복사했어요. 배우, 촬영팀, 동시녹음 기사님은 이 링크로 들어와 이름만 적으면 돼요. 연락처에 있는 이름과 똑같이 적어야 내 일정과 대본이 보여요.") : null;
   return (
@@ -19,7 +20,7 @@ function Bar() {
       <div className="topbar__in">
         <a href="/" className="wordmark" aria-label="콜타임 처음 화면"><Logo small /></a>
         <a href={base} className="topbar__project">{project.name}</a>
-        <button className="linkbtn topbar__help" onClick={() => startTour("project", base)} aria-label="사용법 보기"><Icon name="wand" size={20} /><span>사용법</span></button>
+        <a className="linkbtn topbar__help" href={`${base}/summary`} aria-current={path?.startsWith(`${base}/summary`) ? "page" : undefined} aria-label="촬영 한장요약 보기"><Icon name="sheet" size={20} /><span>한장요약</span></a>
         <div className="topbar__share" data-tour="share">
           <button className="linkbtn" onClick={share} aria-label="연출·제작 링크 복사. 모든 내용을 보고 고칠 수 있어요">
             <Icon name="link" size={20} /><span>연출·제작</span>

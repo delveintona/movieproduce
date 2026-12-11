@@ -45,7 +45,7 @@ function warmTables(db: SupabaseClient, key: string) {
   }
 }
 
-type Ctx = { project: Project; db: SupabaseClient; key: string; base: string; rename: (n: string) => Promise<void> };
+type Ctx = { project: Project; db: SupabaseClient; key: string; base: string; rename: (n: string) => Promise<void>; patch: (f: Partial<Project>) => Promise<boolean> };
 const ProjectCtx = createContext<Ctx | null>(null);
 
 export function ProjectProvider({ accessKey, children, fallback }: { accessKey: string; children: React.ReactNode; fallback: (state: "loading" | "missing" | "error", retry: () => void) => React.ReactNode }) {
@@ -81,8 +81,17 @@ export function ProjectProvider({ accessKey, children, fallback }: { accessKey: 
     rememberProject(accessKey, name, project.id);
   };
 
+  const patch = async (f: Partial<Project>) => {
+    if (!project) return false;
+    const { error } = await db.from("projects").update(f).eq("id", project.id);
+    if (error) return false;
+    const next = { ...project, ...f };
+    setProject(next); writeCache(accessKey, "project", next);
+    return true;
+  };
+
   if (state !== "ok" || !project) return <>{fallback(state === "ok" ? "loading" : state, load)}</>;
-  return <ProjectCtx.Provider value={{ project, db, key: accessKey, base: `/p/${accessKey}`, rename }}>{children}</ProjectCtx.Provider>;
+  return <ProjectCtx.Provider value={{ project, db, key: accessKey, base: `/p/${accessKey}`, rename, patch }}>{children}</ProjectCtx.Provider>;
 }
 
 export function useProject() {
