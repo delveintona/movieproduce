@@ -4,7 +4,8 @@ import { useProject, useRows } from "@/lib/data";
 import type { Avail, EventItem, ShootDay } from "@/lib/types";
 import { koDate, today, WEEK } from "@/lib/schedule";
 import { myName, setMyName } from "@/lib/local";
-import { Confirm, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
+import { Confirm, copyText, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
+import { dayToCal, eventLine, eventsText, eventToCal, googleCalUrl, saveIcs } from "@/lib/kakao";
 import { Icon } from "@/components/Icon";
 
 const KINDS = ["회의", "리딩", "리허설", "헌팅", "테스트 촬영", "촬영", "기타"];
@@ -72,6 +73,17 @@ export default function Schedule() {
   const shift = (k: number) => setYm(({ y, m }) => { const d = new Date(y, m + k, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
   const loading = events.status === "loading" || avail.status === "loading";
   const day = on(sel);
+  const upcoming = events.rows.filter((e) => e.date >= today());
+  const upShoots = days.rows.filter((d) => d.date && d.date >= today());
+  /** Everything from today on, shoot days included, into the phone's own calendar. */
+  const toCalendar = () => {
+    const items = [...upShoots.map((d) => dayToCal(project.name, d, d.data)), ...upcoming.map((e) => eventToCal(project.name, e))];
+    if (!items.length) return toast("앞으로 잡힌 일정이 없어요.");
+    saveIcs(`${project.name} 일정`, project.name, items);
+    toast(`${items.length}개 일정을 캘린더 파일로 받았어요. 파일을 열면 휴대폰 캘린더에 들어가요.`);
+  };
+  const copyUpcoming = () => copyText(eventsText(project.name, "앞으로 일정", upcoming, upShoots), "앞으로 일정을 복사했어요. 카톡방에 붙여 넣으세요.");
+  const copyDay = () => copyText(eventsText(project.name, koDate(sel), day.ev, day.sd), `${koDate(sel)} 일정을 복사했어요`);
 
   return (
     <main className="page page--wide">
@@ -79,6 +91,10 @@ export default function Schedule() {
         <div>
           <h1>일정</h1>
           <p className="muted">회의, 리허설, 촬영일을 공유하고, 각자 되는 날을 눌러 모아요.</p>
+        </div>
+        <div className="btnrow">
+          <button className="btn" onClick={copyUpcoming}><Icon name="copy" size={18} /> 일정 복사</button>
+          <button className="btn" onClick={toCalendar}><Icon name="calendar" size={18} /> 내 캘린더에 넣기</button>
         </div>
         <div className="seg" role="tablist" aria-label="보기 방식">
           <button role="tab" aria-selected={mode === "view"} onClick={() => setMode("view")}>전체 일정</button>
@@ -130,7 +146,10 @@ export default function Schedule() {
         <aside className="side">
           {mode === "view" && (
             <section className="card" aria-labelledby="sel-h">
-              <h2 id="sel-h">{koDate(sel)}</h2>
+              <div className="side__head">
+                <h2 id="sel-h">{koDate(sel)}</h2>
+                {(day.ev.length > 0 || day.sd.length > 0) && <button className="btn btn--sm btn--quiet" onClick={copyDay}><Icon name="copy" size={16} /> 이날 복사</button>}
+              </div>
               {day.sd.map((s) => <a key={s.id} className="sideitem sideitem--shoot" href={`${base}/directing/callsheet/${s.id}`}><Icon name="sheet" size={18} /> {s.day_no}회차 촬영 <span className={`tag ${s.status === "확정" ? "tag--ok" : "tag--draft"}`}>{s.status}</span></a>)}
               {day.ev.length === 0 && day.sd.length === 0 && <p className="muted">이날 잡힌 일정이 없어요.</p>}
               <ul className="sidelist">
@@ -138,7 +157,12 @@ export default function Schedule() {
                   <li key={e.id} className="sideitem">
                     <span className="mono">{e.start_time || "종일"}</span>
                     <span><span className="strong">{e.title}</span> <span className="muted">{e.kind}{e.place ? `, ${e.place}` : ""}</span></span>
-                    <Confirm label={`${e.title} 지우기`} onYes={() => events.remove(e.id).catch(() => toast("지우지 못했어요."))} />
+                    <span className="sideitem__tools">
+                      <button className="iconbtn iconbtn--sm" aria-label={`${e.title} 복사`} onClick={() => copyText(`[${project.name}] ${koDate(e.date)} ${eventLine(e)}`, "일정을 복사했어요")}><Icon name="copy" size={16} /></button>
+                      <button className="iconbtn iconbtn--sm" aria-label={`${e.title} 내 캘린더에 넣기`} onClick={() => saveIcs(e.title, project.name, [eventToCal(project.name, e)])}><Icon name="calendar" size={16} /></button>
+                      <a className="iconbtn iconbtn--sm" aria-label={`${e.title} 구글 캘린더에 넣기`} href={googleCalUrl(eventToCal(project.name, e))} target="_blank" rel="noreferrer"><span className="gcal">G</span></a>
+                      <Confirm label={`${e.title} 지우기`} onYes={() => events.remove(e.id).catch(() => toast("지우지 못했어요."))} />
+                    </span>
                   </li>
                 ))}
               </ul>

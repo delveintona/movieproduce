@@ -9,6 +9,7 @@ import { CastTimeline, callMessage } from "@/components/CastTimeline";
 import { printDoc, type Orient } from "@/lib/print";
 import { Comments } from "@/components/Comments";
 import { Confirm, copyText, Empty, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
+import { dayNotice, dayToCal, saveIcs } from "@/lib/kakao";
 import { Icon } from "@/components/Icon";
 import { propNames } from "@/lib/props";
 import { findParking, orderedSpots, parkingLine, type ParkingSpot } from "@/lib/parking";
@@ -206,6 +207,8 @@ export default function CallSheetEditor() {
             <button role="tab" aria-selected={view === "edit"} onClick={() => setView("edit")}>입력하기</button>
             <button role="tab" aria-selected={view === "paper"} onClick={() => setView("paper")}>완성본 보기</button>
           </div>
+          <button className="btn" onClick={() => copyText(dayNotice(project.name, day, d), "단톡방 공지를 복사했어요. 카톡방에 붙여 넣으세요.")}><Icon name="copy" size={18} /> 단톡방 공지 복사</button>
+          <button className="btn" disabled={!day.date} onClick={() => saveIcs(`${project.name} ${day.day_no}회차`, project.name, [dayToCal(project.name, day, d)])}><Icon name="calendar" size={18} /> 내 캘린더에 넣기</button>
           <button className="btn" onClick={() => print("portrait")}><Icon name="print" size={18} /> 세로 인쇄·PDF</button>
           <button className="btn" onClick={() => print("landscape")}><Icon name="print" size={18} /> 가로 인쇄·PDF</button>
           {confirmed

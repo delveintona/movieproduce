@@ -7,7 +7,8 @@ import { koDate, shortDate, today } from "@/lib/schedule";
 import { BUCKET } from "@/lib/files";
 import { distanceLabel } from "@/lib/parking";
 import { propNames } from "@/lib/props";
-import { Empty, ErrorBox, Skeleton } from "@/components/ui";
+import { copyText, Empty, ErrorBox, Skeleton } from "@/components/ui";
+import { saveIcs, type CalItem } from "@/lib/kakao";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { WhoAreYou } from "@/components/WhoAreYou";
@@ -76,6 +77,12 @@ export default function PersonalPage() {
   const hidesStay = (t?: string) => !!t && /호텔|숙소|숙박/.test(t);
   const isMine = (names: string[] = []) => !!me && actor && names.some((n) => n === me.name || (!!me.character && n === me.character));
   const myCall = (d: Day) => (actor ? (d.cast || []).find((c) => c.name === me!.name || (!!me!.character && c.character === me!.character)) : undefined);
+  const calOf = (d: Day): CalItem => {
+    const c = myCall(d);
+    const assembly = brief && hidesStay(d.assembly) ? "" : d.assembly;
+    return { uid: `a-${d.day_no}-${v.project.name}`, title: `[${v.project.name}] ${d.day_no}회차 촬영`, date: d.date || "", start: c?.call || d.call_time || null,
+      place: (brief && hidesStay(d.assembly_address) ? "" : d.assembly_address) || assembly || null, note: [assembly && `집합 ${assembly}`, (c?.call || d.call_time) && `콜타임 ${c?.call || d.call_time}`].filter(Boolean).join("\n") };
+  };
   const upcoming = v.days.filter((d) => !d.date || d.date >= today());
   const days = actor ? upcoming.filter((d) => myCall(d) || (d.rows || []).some((r) => isMine(r.cast))) : upcoming;
   const sceneOf = (no?: string) => v.scenes.find((s) => s.scene_no === no);
@@ -105,7 +112,10 @@ export default function PersonalPage() {
             </div>
 
             <section className="group" aria-labelledby="dd">
-              <h2 id="dd">회차 일정</h2>
+              <div className="side__head">
+                <h2 id="dd">회차 일정</h2>
+                {days.some((d) => d.date) && <button className="btn btn--sm" onClick={() => saveIcs(`${v.project.name} 내 일정`, v.project.name, days.filter((d) => d.date).map(calOf))}><Icon name="calendar" size={16} /> 전부 내 캘린더에 넣기</button>}
+              </div>
               {days.length === 0 ? <p className="muted">{actor ? "아직 내 촬영이 잡히지 않았어요." : "아직 잡힌 촬영이 없어요."}</p> : (
                 <ul className="pdays">
                   {days.map((d) => {
@@ -116,6 +126,9 @@ export default function PersonalPage() {
                     const dayProps = director ? d.prep || "" : propNames(d.props_list);
                     const props = director ? [...mineProps, dayProps].filter(Boolean).join("\n") : propNames([...mineProps.map((m) => m.replace(/^S#\S+\s*/, "")), dayProps].join(", "));
                     const assembly = brief && hidesStay(d.assembly) ? "" : d.assembly;
+                    const text = [`[${v.project.name}] ${d.day_no}회차 ${koDate(d.date)}`, `${c ? "내 콜타임" : "콜타임"} ${c?.call || d.call_time || "미정"}`,
+                      assembly && `집합 ${assembly}${d.assembly_address ? ` (${d.assembly_address})` : ""}`, places.length && `촬영 장소 ${places.map((l) => l.name + (l.address ? ` (${l.address})` : "")).join(", ")}`,
+                      scenes.length && `촬영 ${scenes.map((r) => `${r.start} S#${r.scene_no}`).join(", ")}`, props && `${director ? "준비할 것" : "소품"} ${props}`].filter(Boolean).join("\n");
                     return (
                       <li key={d.day_no} className="pday">
                         <div className="pday__top">
@@ -140,6 +153,10 @@ export default function PersonalPage() {
                         )}
                         {props && <div className="pday__prep"><span className="strong">{director ? "준비할 것" : "소품"}</span><p>{props}</p></div>}
                         {d.notice && !brief && <p className="draftnote">{d.notice}</p>}
+                        <div className="btnrow pday__tools">
+                          <button className="btn btn--sm" onClick={() => copyText(text, "복사했어요. 카톡에 붙여 넣으면 돼요.")}><Icon name="copy" size={16} /> 복사</button>
+                          {d.date && <button className="btn btn--sm btn--quiet" onClick={() => saveIcs(`${v.project.name} ${d.day_no}회차`, v.project.name, [calOf(d)])}><Icon name="calendar" size={16} /> 내 캘린더에 넣기</button>}
+                        </div>
                       </li>
                     );
                   })}
@@ -158,7 +175,10 @@ export default function PersonalPage() {
                         {l.address && <span className="muted">{l.address}</span>}
                         {l.spot?.name && <span className="ploc__park"><Icon name="car" size={16} /> 주차: {l.spot.name}{l.spot.distance != null ? ` (${distanceLabel(l.spot.distance)})` : ""}</span>}
                       </div>
-                      <a className="btn btn--sm btn--quiet" href={mapUrl(l.address || l.name)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
+                      <span className="ploc__tools">
+                        <button className="btn btn--sm btn--quiet" onClick={() => copyText([l.name, l.address, l.spot?.name && `주차 ${l.spot.name}${l.spot.address ? ` (${l.spot.address})` : ""}`, mapUrl(l.address || l.name)].filter(Boolean).join("\n"), "로케 정보를 복사했어요")}><Icon name="copy" size={16} /> 복사</button>
+                        <a className="btn btn--sm btn--quiet" href={mapUrl(l.address || l.name)} target="_blank" rel="noreferrer"><Icon name="map" size={16} /> 지도</a>
+                      </span>
                     </li>
                   ))}
                 </ul>

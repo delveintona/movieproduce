@@ -73,7 +73,7 @@ ${JSON.stringify(p.scenes)}`,
 
 # 2단계: 물어본 말에 답하기 (answer)
 - 아래 "작품 자료"에 있는 것만으로 답한다. 없으면 "앱에 아직 없어요"라고 하고 어디에 넣으면 되는지 한 줄 덧붙인다.
-- 짧고 바로 쓸 수 있게: 첫 줄에 핵심 답(시각, 주소, 이름, 번호). 여러 개면 줄마다 하나씩. 존댓말, 3~6줄 이내.
+- 짧고 바로 쓸 수 있게: 첫 줄에 누구/무엇의 답인지와 핵심 값을 함께 (예: "정명우 동시녹음 기사님 010-9590-4866"). 여러 개면 줄마다 하나씩. 존댓말, 3~6줄 이내.
 
 # 3단계: 시키는 말을 행동으로 바꾸기 (actions)
 행동 종류(type)와 채울 칸:
@@ -121,7 +121,7 @@ ${JSON.stringify(p.scenes)}`,
 # 이미 물어본 것 (다시 묻지 말 것)
 ${p.asked || "없음"}
 
-reply는 무엇을 어디에 넣으려는지 한두 문장 존댓말. 아직 넣지 않았고 사용자가 확인한 뒤 넣는다.
+reply는 actions에 실제로 든 내용만 한두 문장 존댓말로 요약한다. actions에 없는 장소·시각·사람은 reply에도 쓰지 않는다. 아직 넣지 않았고 사용자가 확인한 뒤 넣는다. 물어본 말에만 답했으면 reply는 빈 문자열.
 팀원의 말: ${p.text}`,
     schema: obj({
       reply: S("STRING"),
@@ -194,6 +194,7 @@ function guard(task: string, data: any, payload: any = {}) {
     }
     return true;
   });
+  for (const a of actions) if (a && a.type !== "cut_status" && !a.takes) delete a.takes;
   // After two rounds of questions, stop asking: put in what is certain and say what was left empty.
   return { ...data, actions, questions: (payload.round || 0) >= 2 ? [] : questions.slice(0, 3) };
 }

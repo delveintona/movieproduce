@@ -654,3 +654,11 @@ select.input { padding-right: var(--space-xl); }
 .cmd__memoq { margin: 0; font-size: var(--text-xs); color: var(--color-muted); }
 .cmd__memoa { margin: 0; white-space: pre-line; color: var(--color-ink); line-height: 1.55; }
 .cmd__memox { position: absolute; top: 6px; right: 6px; }
+
+/* Copy and calendar shortcuts */
+.side__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); flex-wrap: wrap; }
+.side__head h2 { margin: 0; }
+.sideitem__tools { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.gcal { font-weight: 700; font-size: var(--text-sm); line-height: 1; }
+.pday__tools { margin-top: var(--space-xs); }
+.ploc__tools { display: inline-flex; gap: 4px; flex-wrap: wrap; }
