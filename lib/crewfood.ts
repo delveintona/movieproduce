@@ -36,10 +36,24 @@ export function crewFit(category: string, name = "", phone?: string): CrewPick {
   return pick(0);
 }
 
-/** Best score first (tier, then chain, then phone); then nearer. Over a 10-minute walk only if nothing closer fits. */
-export function rankCrewFood<T extends { distance?: number; tier: number; score: number }>(list: T[], max = 6): T[] {
+/** The food type in Kakao's path: "음식점 > 분식 > 떡볶이 > 33떡볶이" → "떡볶이". */
+const foodType = (category: string) => { const p = category.split(">").map((s) => s.trim()).filter(Boolean); return p[2] || p[1] || ""; };
+
+/**
+ * Best score first (tier, then chain, then phone); then nearer. Over a 10-minute walk only if nothing closer fits.
+ * One place per food type, so the list offers a choice (not three 떡볶이 shops).
+ */
+export function rankCrewFood<T extends { distance?: number; tier: number; score: number; category: string }>(list: T[], max = 6): T[] {
   const ok = list.filter((p) => p.tier >= 0);
   const near = ok.filter((p) => (p.distance ?? 0) <= 700);
   const pool = near.filter((p) => p.tier > 0).length >= 3 ? near : ok;
-  return [...pool].sort((a, b) => b.score - a.score || (a.distance ?? 1e9) - (b.distance ?? 1e9)).slice(0, max);
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const p of [...pool].sort((a, b) => b.score - a.score || (a.distance ?? 1e9) - (b.distance ?? 1e9))) {
+    const t = foodType(p.category);
+    if (t && seen.has(t)) continue;
+    seen.add(t); out.push(p);
+    if (out.length >= max) break;
+  }
+  return out;
 }
