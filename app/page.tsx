@@ -6,6 +6,7 @@ import { forgetProject, readRecent, rememberProject, type Recent } from "@/lib/l
 import { Icon } from "@/components/Icon";
 import { Field } from "@/components/ui";
 import { startTour, Tour } from "@/components/Tour";
+import { InstallHint } from "@/components/InstallHint";
 import { Logo } from "@/components/Logo";
 
 type Listed = { id: string; name: string; director: string | null; has_password: boolean; created_at: string };
@@ -82,6 +83,7 @@ export default function Home() {
         </span>
       </header>
 
+      <InstallHint />
       <section className="home__intro" data-tour="list">
         <h1>제작 중인 작품</h1>
         <p className="lead">내 작품을 눌러 비밀번호를 넣으면 들어가요. 한 번 들어간 휴대폰과 컴퓨터는 다음부터 바로 열려요.</p>

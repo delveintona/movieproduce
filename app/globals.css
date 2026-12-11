@@ -747,3 +747,9 @@ select.input { padding-right: var(--space-xl); }
 }
 .panel.is-leaving { animation: leave 180ms var(--ease-exit) both; pointer-events: none; }
 @keyframes leave { to { opacity: 0; transform: translateY(-6px) scale(0.99); } }
+
+/* Home-screen app */
+.install { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md); margin-bottom: var(--space-md); border-radius: var(--radius-card); background: var(--color-sheet); border: 1px solid var(--color-rule); animation: rise var(--dur-long) var(--ease-glide) both; }
+.install__icon { border-radius: 10px; }
+.install__text { display: grid; gap: 2px; min-width: 0; }
+.offline { position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-toast); padding: 8px var(--space-md); padding-top: max(8px, env(safe-area-inset-top)); text-align: center; font-size: var(--text-sm); background: var(--color-ink); color: var(--color-paper); animation: sheet-up var(--dur-long) var(--ease-glide) both; }

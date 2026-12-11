@@ -13,6 +13,7 @@ import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
 import { WhoAreYou } from "@/components/WhoAreYou";
 import { Loader } from "@/components/Loader";
+import { InstallHint } from "@/components/InstallHint";
 import { readCache, writeCache } from "@/lib/data";
 import { FileViewer } from "@/components/FileViewer";
 import { readViewer, saveViewer, viewerHeader, watermarkText, type Viewer } from "@/lib/viewer";
@@ -118,6 +119,7 @@ export default function PersonalPage() {
               <button className="btn btn--sm btn--quiet" onClick={() => enter(null)}><Icon name="back" size={16} /> 전으로 돌아가기</button>
             </div>
 
+            <InstallHint />
             <section className="group" aria-labelledby="dd">
               <div className="side__head">
                 <h2 id="dd">회차 일정</h2>

@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from "next";
 import { DM_Mono, Instrument_Sans, Schibsted_Grotesk } from "next/font/google";
 import { Toaster } from "@/components/ui";
 import { FastNav } from "@/components/FastNav";
+import { AppShell } from "@/components/AppShell";
+import { Suspense } from "react";
 
 // Latin faces are bundled with the app (no outside request before the first paint).
 const display = Schibsted_Grotesk({ subsets: ["latin"], weight: "700", variable: "--nf-display", display: "swap" });
@@ -11,6 +13,9 @@ const mono = DM_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--
 
 export const metadata: Metadata = {
   title: "콜타임",
+  applicationName: "콜타임",
+  appleWebApp: { capable: true, title: "콜타임", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
   description: "영화 현장의 일촬표, 콜타임, 컷 체크, 연락처, 로케이션, 일정을 한곳에서. 작품마다 따로 관리합니다.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f8f5ee" };
@@ -32,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <Toaster />
         <FastNav />
+        <Suspense fallback={null}><AppShell /></Suspense>
       </body>
     </html>
   );
