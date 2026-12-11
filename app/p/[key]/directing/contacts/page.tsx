@@ -14,6 +14,12 @@ const fmtPhone = (p: string) => {
 
 export default function Contacts() {
   const people = useRows<Person>("people", [{ col: "sort" }, { col: "created_at" }]);
+  const viewers = useRows<{ id: string; name: string; dept: string; via: string; last_seen: string }>("viewers", [{ col: "last_seen", asc: false }]);
+  const right = (p: Person, k: "can_script" | "can_board") => people.update(p.id, { [k]: !(p[k] ?? true) } as any).catch(() => toast("바꾸지 못했어요."));
+  const known = new Set(people.rows.map((p) => p.name));
+  const strangers = viewers.rows.filter((v) => !known.has(v.name));
+  const addViewer = (v: { name: string; dept: string }) => people.insert({ name: v.name, dept: DEPTS.includes(v.dept as any) ? v.dept : "기타", role: "", phone: "", sort: people.rows.length } as any)
+    .then(() => toast(`${v.name} 님을 연락처에 넣었어요. 대본·콘티 권한은 아래에서 바꿀 수 있어요.`)).catch(() => toast("넣지 못했어요."));
   const [open, setOpen] = useState(false);
   const [paste, setPaste] = useState(false);
   const [form, setForm] = useState(blank);
@@ -114,6 +120,26 @@ export default function Contacts() {
       )}
       {people.status === "ok" && people.rows.length > 0 && shown.length === 0 && <p className="muted">‘{q}’에 맞는 사람이 없어요.</p>}
 
+      {people.status === "ok" && people.rows.length > 0 && (
+        <p className="muted small rights__lead">이름 옆 <span className="strong">대본</span>, <span className="strong">콘티</span>를 눌러 개인용 링크에서 볼 수 있는 것을 정해요. 초록색이 볼 수 있는 상태예요.</p>
+      )}
+
+      {strangers.length > 0 && (
+        <section className="group visitors" aria-labelledby="g-vis">
+          <h2 id="g-vis">링크로 들어왔지만 명단에 없는 사람 <span className="muted mono">{strangers.length}</span></h2>
+          <p className="muted small">명단에 없으면 대본과 콘티를 볼 수 없어요. 아는 사람이면 연락처에 넣어 주세요.</p>
+          <ul className="people">
+            {strangers.map((v) => (
+              <li key={v.id} className="person">
+                <div className="person__who"><span className="strong">{v.name}</span><span className="muted">{v.dept} / {v.via} 링크 / {new Date(v.last_seen).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}</span></div>
+                <span />
+                <div className="person__tools"><button className="btn btn--sm" onClick={() => addViewer(v)}><Icon name="plus" size={16} /> 연락처에 넣기</button></div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {groups.map((g) => (
         <section key={g.dept} className="group" aria-labelledby={`g-${g.dept}`}>
           <h2 id={`g-${g.dept}`}>{g.dept} <span className="muted mono">{g.list.length}</span></h2>
@@ -125,6 +151,10 @@ export default function Contacts() {
                   <span className="muted">{p.dept === "배우" ? (p.character ? `${p.character} 역` : "배우") : p.role}</span>
                 </div>
                 {p.phone ? <a className="person__phone mono" href={`tel:${p.phone.replace(/\D/g, "")}`}><Icon name="phone" size={18} /> {p.phone}</a> : <span className="muted">번호 없음</span>}
+                <div className="rights" role="group" aria-label={`${p.name} 개인용 링크 권한`}>
+                  <button type="button" className="right" aria-pressed={p.can_script ?? true} onClick={() => right(p, "can_script")}>대본</button>
+                  <button type="button" className="right" aria-pressed={p.can_board ?? true} onClick={() => right(p, "can_board")}>콘티</button>
+                </div>
                 <div className="person__tools">
                   {p.phone && <button className="iconbtn" aria-label={`${p.name} 번호 복사`} onClick={() => copyText(p.phone!, "번호를 복사했어요")}><Icon name="copy" size={18} /></button>}
                   <button className="iconbtn" aria-label={`${p.name} 고치기`} onClick={() => { setEditId(p.id); setOpen(true); setPaste(false); setForm({ name: p.name, dept: p.dept, role: p.role || "", phone: p.phone || "", email: p.email || "", character: p.character || "" }); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Icon name="edit" size={18} /></button>

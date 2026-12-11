@@ -607,3 +607,44 @@ select.input { padding-right: var(--space-xl); }
 .ploc__main { display: grid; gap: 2px; min-width: 0; }
 .ploc__main > * { overflow-wrap: anywhere; }
 .ploc__park { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); color: var(--color-ink-2); }
+
+/* First visit: job and name */
+.who { display: grid; gap: var(--space-md); max-width: 30rem; margin-inline: auto; }
+.who h1 { margin: 0; }
+.who__jobs { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2xs); }
+.who__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.who__job { position: relative; }
+.who__job input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.who__job span { display: grid; place-items: center; min-height: 44px; padding: 0 8px; border-radius: var(--radius-input); border: 1px solid var(--color-rule); background: var(--color-paper); font-size: var(--text-sm); text-align: center; transition: background-color .15s, border-color .15s, color .15s; }
+.who__job input:checked + span { background: var(--color-accent-deep); border-color: var(--color-accent-deep); color: var(--color-accent-ink); font-weight: 600; }
+.who__job input:focus-visible + span { outline: 2px solid var(--color-accent); outline-offset: 2px; transition: none; }
+
+/* Watermarked script and storyboard viewer */
+.viewer { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--color-ink); color: var(--color-paper); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.viewer__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-xs) var(--space-sm); }
+.viewer__bar .iconbtn { color: var(--color-paper); }
+.viewer__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.viewer__body { overflow: auto; padding: 0 var(--space-xs) var(--space-xl); }
+.viewer__pages { display: grid; gap: var(--space-sm); justify-items: center; max-width: 1100px; margin-inline: auto; }
+.viewer__page { width: 100%; height: auto; background: var(--color-paper); border-radius: 4px; pointer-events: none; }
+.viewer__note { text-align: center; padding: var(--space-xl) var(--space-md); color: var(--color-paper-3); }
+.filerow__open { font: inherit; background: none; border: 0; padding: 0; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.filerow__open:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.board__img, .scene__board { padding: 0; width: 100%; cursor: zoom-in; font: inherit; }
+.scene__board { display: block; height: 100%; border: 0; background: none; }
+.scene__board img, .board__img img { pointer-events: none; }
+.board__img:focus-visible, .scene__board:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* Who may open the script and storyboards from the personal link */
+.people .person:has(.rights) { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.rights { display: inline-flex; gap: 4px; }
+.right { font: inherit; font-size: var(--text-xs); min-height: 32px; min-width: 44px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--color-rule); background: var(--color-paper); color: var(--color-muted); cursor: pointer; text-decoration: line-through; transition: background-color .15s, border-color .15s, color .15s; }
+.right[aria-pressed="true"] { background: var(--color-accent-soft); border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-rule)); color: var(--color-accent-deep); font-weight: 600; text-decoration: none; }
+.right:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; transition: none; }
+.rights__lead { margin: 0 0 var(--space-sm); }
+.visitors { border: 1px dashed var(--color-rule); border-radius: var(--radius-card); padding: var(--space-sm) var(--space-md); }
+@media (max-width: 640px) {
+  .people .person:has(.rights) { grid-template-columns: minmax(0, 1fr) auto; }
+  .people .person .rights { grid-column: 1; grid-row: 3; }
+  .people .person:has(.rights) .person__tools { grid-row: 1 / 4; }
+}

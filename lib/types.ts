@@ -4,7 +4,7 @@ export const DEPTS = ["연출부", "제작부", "촬영부", "조명부", "미�
 
 export type Person = {
   id: string; project_id: string; name: string; dept: string; role?: string | null; phone?: string | null;
-  email?: string | null; character?: string | null; note?: string | null; sort: number;
+  email?: string | null; character?: string | null; note?: string | null; sort: number; can_script?: boolean; can_board?: boolean;
 };
 
 export type Location = {

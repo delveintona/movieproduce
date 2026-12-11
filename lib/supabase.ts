@@ -21,5 +21,5 @@ export const publicClient = () =>
   createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
 /** Read-only client for the actor link: only the actor RPCs and the script files answer to this key. */
-export const actorClient = (actorKey: string) =>
-  createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { "x-actor-key": actorKey } } });
+export const actorClient = (actorKey: string, viewer?: string) =>
+  createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { "x-actor-key": actorKey, ...(viewer ? { "x-viewer": viewer } : {}) } } });

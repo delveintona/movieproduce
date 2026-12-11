@@ -6,15 +6,18 @@ import { isImage, signedUrls, type FileRow } from "@/lib/files";
 import { askAI, useProject, useRows } from "@/lib/data";
 import type { Cut, Location, Scene, ShootDay } from "@/lib/types";
 import { Confirm, Drawer, Empty, ErrorBox, Field, SaveInput, Skeleton, toast } from "@/components/ui";
+import { FileViewer } from "@/components/FileViewer";
+import { readViewer, watermarkText } from "@/lib/viewer";
 import { Icon } from "@/components/Icon";
 
 const STATUS = ["OK", "KEEP", "NG"] as const;
 const blankScene = { scene_no: "", place: "", dn: "D", ie: "I", summary: "", cast: "", props: "" };
 
 export default function Cuts() {
-  const { base, db, project } = useProject();
+  const { base, db, project, key } = useProject();
   const files = useRows<FileRow>("files");
   const [boards, setBoards] = useState<Record<string, string>>({});
+  const [view, setView] = useState<FileRow | null>(null);
   const [orient, setOrient] = useState<Orient>("portrait");
   const scenes = useRows<Scene>("scenes", [{ col: "sort" }, { col: "created_at" }]);
   const cuts = useRows<Cut>("cuts", [{ col: "sort" }, { col: "cut_no" }]);
@@ -173,7 +176,7 @@ export default function Cuts() {
               </header>
               {boardFiles.some((f) => f.scene_no === s.scene_no) && (
                 <ul className="scene__boards">
-                  {boardFiles.filter((f) => f.scene_no === s.scene_no).map((f) => <li key={f.id}><a href={boards[f.path]} target="_blank" rel="noreferrer">{boards[f.path] ? <img src={boards[f.path]} alt={`S#${s.scene_no} 콘티`} loading="lazy" /> : null}</a></li>)}
+                  {boardFiles.filter((f) => f.scene_no === s.scene_no).map((f) => <li key={f.id}><button type="button" className="scene__board" onClick={() => setView(f)} aria-label={`S#${s.scene_no} 콘티 크게 보기`}>{boards[f.path] ? <img src={boards[f.path]} alt="" loading="lazy" draggable={false} /> : null}</button></li>)}
                 </ul>
               )}
               {(s.summary || s.cast_names?.length) ? <p className="scene__sum">{s.summary}{s.cast_names?.length ? <span className="muted"> ({s.cast_names.join(", ")})</span> : null}</p> : null}
@@ -205,6 +208,7 @@ export default function Cuts() {
       <div className="print-area" aria-hidden="true">
         <CutSheetPaper project={project.name} title={dayTitle} scenes={shown} cuts={cuts.rows} orient={orient} />
       </div>
+      {view && boards[view.path] && <FileViewer doc={{ name: `S#${view.scene_no} 콘티`, url: boards[view.path], mime: view.mime }} mark={watermarkText(readViewer(key) || { name: "이름 미확인", dept: "" })} onClose={() => setView(null)} />}
     </main>
   );
 }

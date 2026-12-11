@@ -10,6 +10,9 @@ import { propNames } from "@/lib/props";
 import { Empty, ErrorBox, Skeleton } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { Logo } from "@/components/Logo";
+import { WhoAreYou } from "@/components/WhoAreYou";
+import { FileViewer } from "@/components/FileViewer";
+import { readViewer, saveViewer, viewerHeader, watermarkText, type Viewer } from "@/lib/viewer";
 
 type Day = { day_no: number; date: string | null; status: string; title?: string; call_time?: string; assembly?: string; assembly_address?: string; parking?: string; notice?: string; prep?: string; props_list?: string; rows?: Row[]; cast?: CastCall[] };
 type Spot = { name: string; address?: string; distance?: number };
@@ -20,34 +23,34 @@ type View = {
   days: Day[];
   locations: { name: string; address?: string; spot?: Spot | null }[];
   scenes: { scene_no: string; place?: string; props?: string; cast?: string[] }[];
-  files: { name: string; path: string; created_at: string }[];
+  files: { name: string; path: string; kind: string; mime?: string | null; scene_no?: string | null; created_at: string }[];
+  me?: { known: boolean; script: boolean; board: boolean } | null;
 };
+type FileItem = View["files"][number];
 
-/** Job names as the crew says them. */
-const TEAM: Record<string, string> = { 연출부: "연출팀", 제작부: "제작팀", 촬영부: "촬영팀", 조명부: "조명팀", 미술부: "미술팀", "분장·의상": "분장·의상", 동시녹음: "동시녹음", 배우: "배우", 기타: "그 밖의 스태프" };
-const ORDER = ["배우", "연출부", "촬영부", "동시녹음", "조명부", "미술부", "분장·의상", "제작부", "기타"];
 const mapUrl = (q: string) => `https://map.naver.com/p/search/${encodeURIComponent(q)}`;
 
 export default function PersonalPage() {
   const { key } = useParams<{ key: string }>();
-  const db = useMemo(() => actorClient(key), [key]);
+  const [who, setWho] = useState<Viewer | null | undefined>(undefined);
+  /** The typed name rides on every request: the server decides which files that name may open. */
+  const db = useMemo(() => actorClient(key, who ? viewerHeader(who.name) : undefined), [key, who]);
   const [v, setV] = useState<View | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "missing" | "error">("loading");
-  const [me, setMe] = useState<Person | null>(null);
-  const [team, setTeam] = useState<string | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const [view, setView] = useState<FileItem | null>(null);
 
   /** The server only sends what the picked team may see, so reload whenever the team changes. */
   const load = useCallback(async () => {
-    const { data, error } = await db.rpc("actor_view", { p_key: key, p_dept: me?.dept || null });
+    if (!who) return;
+    const { data, error } = await db.rpc("actor_view", { p_key: key, p_dept: who.dept, p_name: who.name });
     if (error) return setState("error");
     if (!data) return setState("missing");
     setV(data as View); setState("ok");
-  }, [db, key, me?.dept]);
+  }, [db, key, who]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    try { const s = localStorage.getItem(`mp.actor.${key}`); const p = s ? JSON.parse(s) : null; if (p?.name && p?.dept) setMe(p); } catch {}
-  }, [key]);
+  useEffect(() => { setWho(readViewer(key)); }, [key]);
+  useEffect(() => { if (who) db.rpc("register_viewer", { p_key: key, p_name: who.name, p_dept: who.dept }).then(() => {}); }, [who, db, key]);
   useEffect(() => {
     if (!v?.files.length) return;
     db.storage.from(BUCKET).createSignedUrls(v.files.map((f) => f.path), 3600).then(({ data }) => {
@@ -55,16 +58,17 @@ export default function PersonalPage() {
     });
   }, [v, db]);
 
-  const choose = (p: Person | null) => {
-    setMe(p); setTeam(null);
-    if (p) localStorage.setItem(`mp.actor.${key}`, JSON.stringify(p)); else localStorage.removeItem(`mp.actor.${key}`);
-  };
+  const enter = (p: Viewer | null) => { saveViewer(key, p); setWho(p); setV(null); setState("loading"); };
 
+  if (who === undefined) return null;
+  if (!who) return <WhoAreYou title="처음 한 번만 알려 주세요" body="직무와 이름을 적으면 내 일정과 로케, 소품, 대본이 나와요." onDone={enter} />;
   if (state === "loading") return <main className="page"><Skeleton rows={6} /></main>;
   if (state === "error") return <main className="page"><ErrorBox retry={load} /></main>;
   if (state === "missing" || !v) return <main className="page"><Empty title="이 링크로는 작품을 찾을 수 없어요" body="연출팀에게 개인용 링크를 다시 받아 주세요." /></main>;
 
-  const actor = me?.dept === "배우";
+  const found = v.people.find((p) => p.name === who.name);
+  const me: Person = { name: who.name, dept: who.dept, role: found?.role, character: found?.character };
+  const actor = me.dept === "배우";
   /** The directing team sees the whole prep memo; everyone else only which props there are. */
   const director = me?.dept === "연출부";
   /** The sound mixer only gets call times and locations, as the directing team asked: no stay or notes. */
@@ -79,8 +83,7 @@ export default function PersonalPage() {
     const text = [d.title, d.assembly, ...(d.rows || []).map((r) => r.place)].filter(Boolean).join(" ");
     return v.locations.filter((l) => text.includes(l.name) || (d.rows || []).some((r) => r.place && l.name.includes(r.place)));
   };
-  const teams = ORDER.filter((t) => v.people.some((p) => p.dept === t)).concat([...new Set(v.people.map((p) => p.dept))].filter((t) => !ORDER.includes(t)));
-
+  
   return (
     <>
       <header className="topbar">
@@ -91,39 +94,14 @@ export default function PersonalPage() {
         </div>
       </header>
       <main className="page actor">
-        {!me ? (
-          <section className="card" aria-labelledby="who">
-            {!team ? (
-              <>
-                <h1 id="who">어느 팀이세요?</h1>
-                <p className="muted">팀을 고르면 이름이 나와요. 한 번 고르면 이 휴대폰이 기억해요.</p>
-                {teams.length === 0 ? <p className="muted">아직 명단이 없어요. 연출팀에 알려 주세요.</p> : (
-                  <ul className="whopick">
-                    {teams.map((t) => <li key={t}><button className="btn whopick__btn" onClick={() => setTeam(t)}><span className="strong">{TEAM[t] || t}</span></button></li>)}
-                  </ul>
-                )}
-              </>
-            ) : (
-              <>
-                <button className="btn btn--sm btn--quiet whoback" onClick={() => setTeam(null)}><Icon name="back" size={16} /> 팀 다시 고르기</button>
-                <h1 id="who">{TEAM[team] || team}</h1>
-                <p className="muted">내 이름을 눌러 주세요.</p>
-                <ul className="whopick">
-                  {v.people.filter((p) => p.dept === team).map((p) => (
-                    <li key={p.name}><button className="btn whopick__btn" onClick={() => choose(p)}><span className="strong">{p.name}</span>{p.character ? <span className="muted">{p.character} 역</span> : p.role && p.role !== p.dept ? <span className="muted">{p.role}</span> : null}</button></li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
-        ) : (
+        {(
           <>
             <div className="page__head page__head--row">
               <div>
                 <h1>{me.name}{actor ? " 배우님" : "님"}</h1>
                 {(me.character || (me.role && me.role !== me.dept)) && <p className="muted">{me.character ? `${me.character} 역` : me.role}</p>}
               </div>
-              <button className="btn btn--sm btn--quiet" onClick={() => { const t = me.dept; choose(null); setTeam(t); }}><Icon name="back" size={16} /> 전으로 돌아가기</button>
+              <button className="btn btn--sm btn--quiet" onClick={() => enter(null)}><Icon name="back" size={16} /> 전으로 돌아가기</button>
             </div>
 
             <section className="group" aria-labelledby="dd">
@@ -188,16 +166,27 @@ export default function PersonalPage() {
             )}
 
             <section className="group" aria-labelledby="sc">
-              <h2 id="sc">대본</h2>
-              {v.files.length === 0 ? <p className="muted">아직 올라온 대본이 없어요.</p> : (
+              <h2 id="sc">대본·콘티</h2>
+              {!v.me ? <p className="muted">연출팀 명단에 이름이 확인되면 대본과 콘티가 보여요. 이름을 연락처와 똑같이 적었는지 확인해 주세요.</p>
+                : !v.me.script && !v.me.board ? <p className="muted">대본과 콘티를 볼 권한이 아직 없어요. 필요하면 연출팀에 말해 주세요.</p>
+                : v.files.length === 0 ? <p className="muted">아직 올라온 대본이나 콘티가 없어요.</p> : (
                 <ul className="filelist">
-                  {v.files.map((f, i) => <li key={f.path} className="filerow filerow--actor"><Icon name="sheet" /><a className="filerow__name" href={urls[f.path]} target="_blank" rel="noreferrer">{f.name}</a>{i === 0 && <span className="tag tag--ok">최신</span>}<span className="muted mono">{shortDate(f.created_at.slice(0, 10))}</span></li>)}
+                  {v.files.map((f) => (
+                    <li key={f.path} className="filerow filerow--actor">
+                      <Icon name={f.kind === "콘티" ? "camera" : "sheet"} />
+                      <button type="button" className="filerow__name filerow__open" onClick={() => setView(f)} disabled={!urls[f.path]}>{f.kind === "콘티" && f.scene_no ? `S#${f.scene_no} ` : ""}{f.name}</button>
+                      <span className="tag">{f.kind}</span>
+                      <span className="muted mono">{shortDate(f.created_at.slice(0, 10))}</span>
+                    </li>
+                  ))}
                 </ul>
               )}
+              <p className="muted small">열면 화면에 내 이름이 워터마크로 찍혀요. 캡처하거나 밖으로 보내지 말아 주세요.</p>
             </section>
           </>
         )}
       </main>
+      {view && urls[view.path] && <FileViewer doc={{ name: view.name, url: urls[view.path], mime: view.mime }} mark={watermarkText(who)} onClose={() => setView(null)} />}
     </>
   );
 }

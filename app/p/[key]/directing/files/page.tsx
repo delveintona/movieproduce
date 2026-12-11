@@ -5,9 +5,14 @@ import { BUCKET, isImage, KINDS, signedUrls, sizeLabel, uploadFile, type FileRow
 import type { Scene } from "@/lib/types";
 import { Confirm, Empty, ErrorBox, Skeleton, toast } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { FileViewer } from "@/components/FileViewer";
+import { readViewer, watermarkText } from "@/lib/viewer";
 
 export default function Files() {
-  const { db, project } = useProject();
+  const { db, project, key } = useProject();
+  const [view, setView] = useState<FileRow | null>(null);
+  const viewer = readViewer(key);
+  const canView = (f: FileRow) => isImage(f) || f.mime === "application/pdf" || /\.pdf$/i.test(f.name);
   const files = useRows<FileRow>("files", [{ col: "created_at", asc: false }]);
   const scenes = useRows<Scene>("scenes", [{ col: "sort" }]);
   const [kind, setKind] = useState<string>("대본");
@@ -94,13 +99,13 @@ export default function Files() {
             <ul className={kind === "콘티" ? "boards" : "filelist"}>
               {list.map((f) => isImage(f) && kind === "콘티" ? (
                 <li key={f.id} className="board">
-                  <a href={urls[f.path]} target="_blank" rel="noreferrer" className="board__img">{urls[f.path] ? <img src={urls[f.path]} alt={f.name} loading="lazy" /> : null}</a>
+                  <button type="button" className="board__img" onClick={() => setView(f)} aria-label={`${f.name} 크게 보기`}>{urls[f.path] ? <img src={urls[f.path]} alt="" loading="lazy" draggable={false} /> : null}</button>
                   <div className="board__foot"><span className="small muted">{f.name}</span><Confirm label={`${f.name} 지우기`} onYes={() => remove(f)} /></div>
                 </li>
               ) : (
                 <li key={f.id} className="filerow">
                   <Icon name={isImage(f) ? "camera" : "sheet"} />
-                  <a href={urls[f.path]} target="_blank" rel="noreferrer" className="filerow__name">{f.name}</a>
+                  {canView(f) ? <button type="button" className="filerow__name filerow__open" onClick={() => setView(f)}>{f.name}</button> : <a href={urls[f.path]} target="_blank" rel="noreferrer" className="filerow__name">{f.name}</a>}
                   <span className="muted small mono">{sizeLabel(f.size)}</span>
                   <span className="muted small">{new Date(f.created_at).toLocaleDateString("ko-KR", { month: "numeric", day: "numeric" })}</span>
                   <Confirm label={`${f.name} 지우기`} onYes={() => remove(f)} />
@@ -110,6 +115,7 @@ export default function Files() {
           </section>
         );
       })}
+      {view && urls[view.path] && <FileViewer doc={{ name: view.name, url: urls[view.path], mime: view.mime }} mark={watermarkText(viewer || { name: "이름 미확인", dept: "" })} onClose={() => setView(null)} />}
     </main>
   );
 }
