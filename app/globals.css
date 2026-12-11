@@ -648,3 +648,9 @@ select.input { padding-right: var(--space-xl); }
   .people .person .rights { grid-column: 1; grid-row: 3; }
   .people .person:has(.rights) .person__tools { grid-row: 1 / 4; }
 }
+
+/* AI answers to questions: a note pinned above the input */
+.cmd__memo { position: relative; display: grid; gap: 4px; margin: 0 0 var(--space-xs); padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-md); border-radius: var(--radius-card); background: var(--color-memo); border: 1px solid var(--color-memo-rule); box-shadow: var(--shadow-card); max-height: 40vh; overflow: auto; }
+.cmd__memoq { margin: 0; font-size: var(--text-xs); color: var(--color-muted); }
+.cmd__memoa { margin: 0; white-space: pre-line; color: var(--color-ink); line-height: 1.55; }
+.cmd__memox { position: absolute; top: 6px; right: 6px; }

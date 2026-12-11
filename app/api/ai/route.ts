@@ -64,39 +64,68 @@ ${JSON.stringify(p.scenes)}`,
     }, ["start", "type", "text"])),
   },
   command: {
-    prompt: (p) => `너는 한국 독립영화 연출팀의 조수다. 팀원이 채팅으로 짧게 말하면, 앱의 어느 칸에 무엇을 넣을지 행동 목록으로 바꿔라.
-오늘은 ${p.today} (${p.weekday}요일)이다. "내일", "다음주 화요일", "20일" 같은 말은 오늘 기준으로 YYYY-MM-DD로 바꿔라. 시간은 HH:MM (오후 2시 = 14:00).
-말하는 사람 이름: ${p.me || "모름"} ("나", "저"는 이 사람이다).
+    prompt: (p) => `너는 한국 독립영화 현장의 연출부 조수다. 팀원이 입력칸에 쓴 말을 읽고 JSON 하나로만 답한다.
 
-할 수 있는 행동(type):
-- add_event: 회의·리딩·리허설·헌팅·테스트 촬영 같은 일정. title, date, start_time, kind(회의/리딩/리허설/헌팅/테스트 촬영/촬영/기타), place
-- add_person: 연락처. name, dept(연출부/제작부/촬영부/조명부/미술부/분장·의상/동시녹음/배우/기타), role, phone(010-0000-0000), character(배우의 배역)
+# 1단계: 무엇을 원하는지 먼저 가른다
+- 물어보는 말(무엇, 언제, 어디, 누구, 몇 시, 몇 개, 있어?, 알려줘, 뭐였지 등)이면 → answer에 답을 쓴다. actions는 비운다.
+- 넣어/추가/바꿔/잡아/정리해 같은 시키는 말이거나, 일정·연락처·장소·씬이 담긴 글이나 파일을 붙여 넣었으면 → actions를 만든다.
+- 둘 다 있으면 둘 다 한다.
+
+# 2단계: 물어본 말에 답하기 (answer)
+- 아래 "작품 자료"에 있는 것만으로 답한다. 없으면 "앱에 아직 없어요"라고 하고 어디에 넣으면 되는지 한 줄 덧붙인다.
+- 짧고 바로 쓸 수 있게: 첫 줄에 핵심 답(시각, 주소, 이름, 번호). 여러 개면 줄마다 하나씩. 존댓말, 3~6줄 이내.
+
+# 3단계: 시키는 말을 행동으로 바꾸기 (actions)
+행동 종류(type)와 채울 칸:
+- add_event: 회의·리딩·리허설·헌팅 같은 일정, 할 일. title, date, start_time, kind(회의/리딩/리허설/헌팅/테스트 촬영/촬영/기타), place, note
+- add_person: 연락처. name, dept(연출부/제작부/촬영부/조명부/미술부/분장·의상/동시녹음/배우/기타), role, phone(010-0000-0000 꼴), character(배우의 배역), note
 - add_location: 로케이션. name, address, status(후보/확정/불가), contact_name, contact_phone, parking, facilities, note
-- update_location: 이미 있는 로케이션 상태나 정보 변경. name(기존 이름), status, note 등
-- add_scene: 씬. scene_no, place, dn(D/N), ie(I/E), summary, cast(이름 목록), props, cuts(컷 목록: cut_no, description)
+- update_location: 이미 있는 로케이션 고치기. name(기존 이름 그대로), status, note 등 바뀐 칸만
+- add_scene: 씬. scene_no, place, dn(D/N), ie(I/E), summary, cast(이름 목록), props, cuts(cut_no, description)
 - add_cut: 이미 있는 씬에 컷 추가. scene_no, cut_no(모르면 빈 값), description
-- cut_status: 컷 결과. scene_no, cut_no, status(OK/KEEP/NG), takes(숫자, 모르면 0)
-- availability: 참석 가능 여부. person_name, date, status(가능/불가/미정). 여러 날이면 날짜마다 하나씩
-- add_shoot_day: 촬영 회차(일촬표) 만들기. date, scene_nos(씬 번호 목록), call_time
-- note: 위에 맞지 않으면 아무것도 넣지 말고 questions로 물어봐라
+- cut_status: 컷 결과. scene_no, cut_no, status(OK/KEEP/NG), takes(모르면 0)
+- availability: 되는 날/안 되는 날. person_name, date, status(가능/불가/미정). 날짜마다 하나씩
+- add_shoot_day: 촬영 회차 만들기. date, scene_nos, call_time
+값 규칙: 날짜는 YYYY-MM-DD, 시각은 24시간 HH:MM(오후 2시 = 14:00, 저녁 7시 반 = 19:30). 전화번호는 하이픈을 넣는다. 말에 없는 값은 빈 문자열. 지어내지 않는다.
+붙여 넣은 글이나 파일은 빠짐없이 나눈다: 대본은 씬마다 add_scene, 명단은 사람마다 add_person, 일정표는 줄마다 add_event.
 
-첨부 파일(사진·PDF·문서)이 있으면 그 내용도 꼼꼼히 읽어라. 대본이면 씬마다 add_scene, 연락처 표면 사람마다 add_person, 일정표면 일정마다 add_event처럼 빠짐없이 나눠라.
-지어내지 마라. 말이나 파일에 없는 값은 빈 값으로 둬라.
-[질문 규칙: 꼭 지켜라] 짐작해서 채우지 말고 questions에 물어봐라. 다음은 반드시 묻는다:
-- 전화번호만 있고 누구 번호인지 이름이 없을 때 → 그 add_person은 빼고 "010-…는 누구 번호인가요?"
-- "다음날", "그날", "1일차", "촬영날"처럼 기준이 없어 날짜를 정확히 알 수 없을 때 → 그 날짜는 비우고 "…는 몇 월 며칠인가요?" (지금 있는 회차가 있으면 그 날짜들을 options로)
-- "오후", "저녁"처럼 시각이 정확하지 않을 때 → 몇 시인지 묻는다
-- 어느 장소·회차·사람인지 둘 이상으로 읽힐 때
-질문은 한 문장 존댓말, 3개까지. options는 짧은 답 2~4개(가장 그럴듯한 것 먼저), 모르면 빈 배열.
-확실한 것만 actions에 넣어라. 이미 "앞서 물어본 것에 대한 답"이 있으면 그 답을 따르고 같은 것을 다시 묻지 마라.
+# 날짜 읽기 (아래 표를 보고 그대로 고른다. 직접 계산하지 않는다)
+오늘: ${p.today} (${p.weekday}요일). "나", "저", "내"는 ${p.me || "말하는 사람(이름 모름)"}.
+달력: ${p.calendar || ""}
+회차: ${(p.days || []).map((d: any) => `${d.day_no}회차(=${d.day_no}일차)=${d.date || "날짜 미정"}`).join(", ") || "없음"}
+- "내일", "모레", "이번 주 금요일", "다음 주 화요일", "20일"은 달력 표에서 찾는다.
+- "1회차", "1일차", "첫 촬영"은 회차 표의 날짜다. "다음날"은 같은 말 안에 기준 날짜가 있으면 그 다음 날, 없으면 내일이다.
 
-지금 있는 씬: ${JSON.stringify(p.scenes || [])}
-지금 있는 로케이션: ${JSON.stringify(p.locations || [])}
-지금 있는 회차: ${JSON.stringify(p.days || [])}
+# 질문(questions)은 꼭 필요할 때만
+다음일 때만 묻고, 나머지는 가장 그럴듯하게 채운 뒤 reply에 "…로 넣었어요, 다르면 고쳐 주세요"라고 적는다.
+- 이름 없이 전화번호만 있음 → 그 사람은 actions에서 빼고 "010-…는 누구 번호인가요?"
+- 날짜를 표로도 정할 수 없음 (회차가 없는데 "1일차" 등)
+- 시각이 일정의 핵심인데 "오후"처럼 범위만 있음 → "몇 시인가요?" options에 시각 3개
+- 같은 이름의 장소·사람이 둘 이상이라 어느 쪽인지 모름
+질문은 한 번에 2개까지, 한 문장 존댓말, options는 짧은 답 2~4개(그럴듯한 것 먼저). 장소를 묻지 않는다(장소는 비워 둬도 된다).
+"이미 물어본 것"에 있는 내용은 절대 다시 묻지 않는다. 답이 "모름"이면 그 칸을 비우고 넘어간다.
 
+# 예시
+말: "내일 3시 촬영팀 회의 잡아줘" → actions:[add_event title "촬영팀 회의", date 내일, start_time "15:00", kind "회의"], questions:[]
+말: "1회차 콜타임 몇 시야?" → answer: "1회차(12/21) 콜타임은 아직 정하지 않았어요. 일촬표에서 콜타임을 넣으면 여기서도 보여요.", actions:[]
+말: "01012345678 이 번호 저장해줘" → actions:[], questions:[{q:"010-1234-5678은 누구 번호인가요?", options:[]}]
+말: "김지수 조명감독 010 1111 2222, 박하늘 배우(민지 역) 010-3333-4444" → add_person 2개, questions:[]
+
+# 작품 자료
+씬: ${JSON.stringify(p.scenes || [])}
+로케이션: ${JSON.stringify(p.locations || [])}
+회차 자세히: ${JSON.stringify(p.dayInfo || p.days || [])}
+일정: ${JSON.stringify(p.events || [])}
+연락처: ${JSON.stringify(p.people || [])}
+
+# 이미 물어본 것 (다시 묻지 말 것)
+${p.asked || "없음"}
+
+reply는 무엇을 어디에 넣으려는지 한두 문장 존댓말. 아직 넣지 않았고 사용자가 확인한 뒤 넣는다.
 팀원의 말: ${p.text}`,
     schema: obj({
       reply: S("STRING"),
+      answer: S("STRING"),
       questions: arr(obj({ q: S("STRING"), options: arr(S("STRING")) }, ["q"])),
       actions: arr(obj({
         type: S("STRING"), title: S("STRING"), date: S("STRING"), start_time: S("STRING"), kind: S("STRING"), place: S("STRING"),
@@ -152,9 +181,12 @@ async function pdfText(b64: string) {
 const fail = (error: string, status = 502) => NextResponse.json({ error }, { status });
 
 /** Whatever the model does, a phone number with no name is turned into a question instead of a contact. */
-function guard(task: string, data: any) {
-  if (task !== "command" || !data || !Array.isArray(data.actions)) return data;
-  const questions = Array.isArray(data.questions) ? [...data.questions] : [];
+const norm = (q: string) => String(q || "").replace(/[\s?.,!~"'…]/g, "").slice(0, 14);
+function guard(task: string, data: any, payload: any = {}) {
+  if (task !== "command" || !data) return data;
+  if (!Array.isArray(data.actions)) data = { ...data, actions: [] };
+  const asked = new Set<string>((payload.askedList || []).map(norm));
+  const questions = (Array.isArray(data.questions) ? [...data.questions] : []).filter((q: any) => q?.q && !asked.has(norm(q.q)));
   const actions = data.actions.filter((a: any) => {
     if (a?.type === "add_person" && !String(a.name || "").trim()) {
       if (a.phone) questions.push({ q: `${a.phone}는 누구 번호인가요? 이름과 역할을 알려 주세요.`, options: [] });
@@ -162,7 +194,8 @@ function guard(task: string, data: any) {
     }
     return true;
   });
-  return { ...data, actions, questions: questions.slice(0, 5) };
+  // After two rounds of questions, stop asking: put in what is certain and say what was left empty.
+  return { ...data, actions, questions: (payload.round || 0) >= 2 ? [] : questions.slice(0, 3) };
 }
 
 export async function POST(req: Request) {
@@ -196,7 +229,7 @@ export async function POST(req: Request) {
     const parts: GeminiPart[] = [{ text: t.prompt(payload) }, ...visual.map((f) => ({ inline_data: { mime_type: f.mime, data: f.data } }))];
     const r = await callGemini(geminiKey, parts, { schema: t.schema, tier: "heavy" });
     if (r.error) return fail(r.error);
-    try { return NextResponse.json({ data: guard(body.task, JSON.parse(r.text!)) }); } catch { return fail("AI 답을 읽지 못했어요. 다시 시도해 주세요."); }
+    try { return NextResponse.json({ data: guard(body.task, JSON.parse(r.text!), payload) }); } catch { return fail("AI 답을 읽지 못했어요. 다시 시도해 주세요."); }
   }
 
   // Text: Groq, piece by piece when it is long.
@@ -210,10 +243,10 @@ export async function POST(req: Request) {
       results.push(r.data);
     }
     if (results.length) {
-      if (pieces.length === 1) return NextResponse.json({ data: guard(body.task, results[0]) });
+      if (pieces.length === 1) return NextResponse.json({ data: guard(body.task, results[0], payload) });
       const note = failed ? ` 글이 길어 ${pieces.length}번에 나눠 읽었는데, 그중 ${failed}번은 읽지 못했어요. 빠진 부분은 다시 올려 주세요.` : ` 글이 길어 ${pieces.length}번에 나눠 읽었어요.`;
       if (body.task === "command") {
-        return NextResponse.json({ data: guard(body.task, { reply: (results.map((x) => x?.reply).find(Boolean) || "정리했어요.") + note, actions: results.flatMap((x) => (Array.isArray(x?.actions) ? x.actions : [])), questions: results.flatMap((x) => (Array.isArray(x?.questions) ? x.questions : [])).slice(0, 5) }) });
+        return NextResponse.json({ data: guard(body.task, { reply: (results.map((x) => x?.reply).find(Boolean) || "정리했어요.") + note, answer: results.map((x) => x?.answer).find(Boolean) || "", actions: results.flatMap((x) => (Array.isArray(x?.actions) ? x.actions : [])), questions: results.flatMap((x) => (Array.isArray(x?.questions) ? x.questions : [])).slice(0, 5) }, payload) });
       }
       return NextResponse.json({ data: results.flatMap((x) => (Array.isArray(x) ? x : [x])), note });
     }
@@ -223,5 +256,5 @@ export async function POST(req: Request) {
   // Last resort: Gemini for text.
   const r = await callGemini(geminiKey!, [{ text: t.prompt(payload) }], { schema: t.schema, tier });
   if (r.error) return fail(r.error);
-  try { return NextResponse.json({ data: guard(body.task, JSON.parse(r.text!)) }); } catch { return fail("AI 답을 읽지 못했어요. 다시 시도해 주세요."); }
+  try { return NextResponse.json({ data: guard(body.task, JSON.parse(r.text!), payload) }); } catch { return fail("AI 답을 읽지 못했어요. 다시 시도해 주세요."); }
 }

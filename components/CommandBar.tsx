@@ -11,7 +11,7 @@ import { findParking } from "@/lib/parking";
 type Done = { label: string; href: string };
 type Item = { a: any; section: string; label: string; on: boolean };
 type Question = { q: string; options?: string[]; a?: string };
-type Turn = { id: number; text: string; files?: string[]; reply?: string; plan?: Item[]; questions?: Question[]; state: "busy" | "review" | "saving" | "done" | "cancel"; done?: Done[]; error?: string };
+type Turn = { id: number; text: string; files?: string[]; reply?: string; plan?: Item[]; questions?: Question[]; asked?: Question[]; round?: number; state: "busy" | "review" | "saving" | "done" | "cancel"; done?: Done[]; error?: string };
 type Attach = { name: string; mime: string; size: number; data?: string; text?: string };
 
 const fmtPhone = (p = "") => { const d = p.replace(/\D/g, ""); return d.length === 11 ? `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}` : p; };
@@ -50,10 +50,23 @@ const readFile = (f: File) => new Promise<Attach>((res, rej) => {
 });
 
 /** Pinned to the bottom of every 연출팀 screen: say it in a sentence or drop a file, check what goes where, then OK. */
+/** "12/11(목)=2026-12-11" for the next five weeks: the model picks dates from this instead of doing date math. */
+function calendarTable(from: Date) {
+  const out: string[] = [];
+  for (let i = -1; i < 35; i++) {
+    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    out.push(`${d.getMonth() + 1}/${d.getDate()}(${WEEK[d.getDay()]})${i === 0 ? "오늘" : i === 1 ? "내일" : i === 2 ? "모레" : ""}=${iso}`);
+  }
+  return out.join(", ");
+}
+
 export function CommandBar() {
   const { db, project, base } = useProject();
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
+  /** Answers to questions ("1회차 콜타임 몇 시야?") show as a note above the input, not in the log. */
+  const [memo, setMemo] = useState<{ q: string; text: string } | null>(null);
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<Attach[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -185,22 +198,37 @@ export function CommandBar() {
     await ask(id, t, att);
   };
 
-  const ask = async (id: number, t: string, att: typeof files, answered: Question[] = []) => {
+  /** Every question asked in this turn so far, with its answer: sent back so the AI never asks the same thing twice. */
+  const ask = async (id: number, t: string, att: typeof files, answered: Question[] = [], round = 0) => {
     const qa = answered.length ? "\n\n앞서 물어본 것에 대한 답:\n" + answered.map((q) => `- ${q.q} → ${q.a?.trim() || "모름, 비워 두기"}`).join("\n") : "";
-    const [{ data: scenes }, { data: locations }, { data: days }] = await Promise.all([
-      db.from("scenes").select("scene_no, place, summary"), db.from("locations").select("name, status"), db.from("shoot_days").select("day_no, date"),
+    const [{ data: scenes }, { data: locations }, { data: days }, { data: people }, { data: events }] = await Promise.all([
+      db.from("scenes").select("scene_no, place, summary, cast_names, props"),
+      db.from("locations").select("name, address, status, parking_spots"),
+      db.from("shoot_days").select("day_no, date, status, data"),
+      db.from("people").select("name, dept, role, character, phone"),
+      db.from("events").select("title, date, start_time, kind, place, note").gte("date", today()).order("date").limit(40),
     ]);
+    const dayInfo = (days || []).map((d: any) => ({ day_no: d.day_no, date: d.date, status: d.status, title: d.data?.title, call_time: d.data?.call_time, assembly: d.data?.assembly, cast: (d.data?.cast || []).map((c: any) => ({ name: c.name, call: c.call, etc: c.etc })), prep: d.data?.prep, notice: d.data?.notice }));
+    const locs = (locations || []).map((l: any) => { const sp = (l.parking_spots || []).find((x: any) => x.chosen) || (l.parking_spots || [])[0]; return { name: l.name, address: l.address, status: l.status, parking: sp ? `${sp.name}${sp.address ? ` (${sp.address})` : ""}` : "" }; });
     const now = new Date();
     const typed = att.filter((f) => f.text).map((f) => `\n\n[첨부: ${f.name}]\n${f.text!.slice(0, 40000)}`).join("");
-    const { data, error } = await askAI<{ reply: string; actions: any[]; questions?: Question[] }>("command", {
-      text: (t || "첨부한 파일 내용을 알맞은 곳에 빠짐없이 넣어 줘") + typed + qa, today: today(), weekday: WEEK[now.getDay()], me: myName(), scenes, locations, days,
+    const { data, error } = await askAI<{ reply: string; answer?: string; actions: any[]; questions?: Question[] }>("command", {
+      text: (t || "첨부한 파일 내용을 알맞은 곳에 빠짐없이 넣어 줘") + typed + qa, today: today(), weekday: WEEK[now.getDay()], me: myName(), calendar: calendarTable(now),
+      scenes, locations: locs, days: (days || []).map((d: any) => ({ day_no: d.day_no, date: d.date })), dayInfo, people, events,
+      asked: answered.map((q) => `- ${q.q} → ${q.a?.trim() || "모름"}`).join("\n"), askedList: answered.map((q) => q.q), round,
       files: att.filter((f) => f.data).map((f) => ({ mime: f.mime, data: f.data, name: f.name })),
     });
     if (error || !data) return patchTurn(id, { state: "done", error: error || "AI가 응답하지 않았어요." });
     const plan = (data.actions || []).map((a) => { const d = describe(a); return d ? { a, ...d, on: true } : null; }).filter(Boolean) as Item[];
-    const questions = (data.questions || []).filter((q) => q?.q?.trim()).slice(0, 5).map((q) => ({ q: q.q.trim(), options: (q.options || []).filter(Boolean).slice(0, 4) }));
-    if (!plan.length && !questions.length) return patchTurn(id, { state: "done", reply: data.reply, error: "넣을 내용을 찾지 못했어요. 조금 더 자세히 말해 주세요." });
-    patchTurn(id, { state: "review", reply: data.reply, plan, questions });
+    const seen = new Set(answered.map((q) => q.q.replace(/\s/g, "")));
+    const questions = (data.questions || []).filter((q) => q?.q?.trim() && !seen.has(q.q.replace(/\s/g, ""))).slice(0, 3).map((q) => ({ q: q.q.trim(), options: (q.options || []).filter(Boolean).slice(0, 4) }));
+    const answer = (data.answer || "").trim();
+    if (answer) setMemo({ q: t, text: answer });
+    if (!plan.length && !questions.length) {
+      if (answer) return setTurns((x) => x.filter((r) => r.id !== id));
+      return patchTurn(id, { state: "done", reply: data.reply, error: "넣을 내용을 찾지 못했어요. 조금 더 자세히 말해 주세요." });
+    }
+    patchTurn(id, { state: "review", reply: data.reply, plan, questions, asked: answered, round });
   };
 
   const answer = (id: number, i: number, a: string) => setTurns((x) => x.map((r) => (r.id === id && r.questions ? { ...r, questions: r.questions.map((q, j) => (j === i ? { ...q, a } : q)) } : r)));
@@ -209,7 +237,7 @@ export function CommandBar() {
     if (!s || !t.questions) return;
     if (!t.questions.some((q) => q.a?.trim())) return toast("하나 이상 답해 주세요.");
     patchTurn(t.id, { state: "busy", plan: undefined, questions: undefined, reply: undefined });
-    await ask(t.id, s.t, s.att, t.questions);
+    await ask(t.id, s.t, s.att, [...(t.asked || []), ...t.questions], (t.round || 0) + 1);
   };
 
   const toggle = (id: number, i: number) => setTurns((x) => x.map((r) => (r.id === id && r.plan ? { ...r, plan: r.plan.map((p, j) => (j === i ? { ...p, on: !p.on } : p)) } : r)));
@@ -290,6 +318,13 @@ export function CommandBar() {
             </li>
           ))}
         </ul>
+      )}
+      {memo && (
+        <aside className="cmd__memo" aria-live="polite" aria-label="AI 답">
+          <p className="cmd__memoq">{memo.q}</p>
+          <p className="cmd__memoa">{memo.text}</p>
+          <button className="iconbtn iconbtn--sm cmd__memox" aria-label="답 닫기" onClick={() => setMemo(null)}><Icon name="x" size={16} /></button>
+        </aside>
       )}
       <form className="cmd__form" onSubmit={send}
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }}>
