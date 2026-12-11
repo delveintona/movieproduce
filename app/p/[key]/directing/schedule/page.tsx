@@ -87,12 +87,12 @@ export default function Schedule() {
 
   return (
     <main className="page page--wide">
-      <div className="page__head page__head--row">
+      <div className="page__head page__head--row" data-tour="head">
         <div>
           <h1>일정</h1>
           <p className="muted">회의, 리허설, 촬영일을 공유하고, 각자 되는 날을 눌러 모아요.</p>
         </div>
-        <div className="btnrow">
+        <div className="btnrow" data-tour="cal">
           <button className="btn" onClick={copyUpcoming}><Icon name="copy" size={18} /> 일정 복사</button>
           <button className="btn" onClick={toCalendar}><Icon name="calendar" size={18} /> 내 캘린더에 넣기</button>
         </div>

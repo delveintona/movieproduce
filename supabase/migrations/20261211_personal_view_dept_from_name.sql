@@ -1,0 +1,2 @@
+-- Applied through the Supabase connector as "personal_view_dept_from_name".
+-- The personal link asks only for a name; actor_view and register_viewer take the team from the contact list.

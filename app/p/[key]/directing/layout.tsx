@@ -18,7 +18,7 @@ export default function DirectingLayout({ children }: { children: React.ReactNod
   const path = usePathname();
   return (
     <>
-      <nav className="tabs" aria-label="연출팀 메뉴">
+      <nav className="tabs" aria-label="연출팀 메뉴" data-tour="tabs">
         <div className="tabs__in">
           <a className="tabs__team" href={base}><Icon name="back" size={18} /> 연출팀</a>
           {TABS.map((t) => {

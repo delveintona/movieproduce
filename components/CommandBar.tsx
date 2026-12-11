@@ -326,7 +326,7 @@ export function CommandBar() {
           <button className="iconbtn iconbtn--sm cmd__memox" aria-label="답 닫기" onClick={() => setMemo(null)}><Icon name="x" size={16} /></button>
         </aside>
       )}
-      <form className="cmd__form" onSubmit={send}
+      <form className="cmd__form" data-tour="ai" onSubmit={send}
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }}>
         <button type="button" className="iconbtn cmd__attach" aria-label="파일 올리기 (대본, 연락처 표, 사진, PDF)" onClick={() => fileRef.current?.click()} disabled={busy}><Icon name="clip" size={20} /></button>
         <input ref={fileRef} type="file" hidden multiple accept="image/*,application/pdf,.txt,.csv,.md,.fountain" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />

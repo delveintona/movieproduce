@@ -9,7 +9,7 @@ function stamp(ctx: CanvasRenderingContext2D, w: number, h: number, text: string
   ctx.save();
   const size = Math.max(14, Math.round(w / 38));
   ctx.font = `600 ${size}px "Pretendard Variable", Pretendard, sans-serif`;
-  ctx.fillStyle = "rgba(20, 40, 34, 0.16)";
+  ctx.fillStyle = "rgba(20, 40, 34, 0.2)";
   ctx.translate(w / 2, h / 2);
   ctx.rotate(-Math.PI / 7);
   const step = ctx.measureText(text).width + size * 3;

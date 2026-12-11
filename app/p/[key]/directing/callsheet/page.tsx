@@ -36,7 +36,7 @@ export default function CallSheets() {
 
   return (
     <main className="page">
-      <div className="page__head page__head--row">
+      <div className="page__head page__head--row" data-tour="head">
         <div>
           <h1>일일촬영계획표</h1>
           <p className="muted">씬만 고르면 시간표, 배우 콜타임, 스태프 명단이 초안으로 채워져요.</p>

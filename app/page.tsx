@@ -5,6 +5,7 @@ import { publicClient } from "@/lib/supabase";
 import { forgetProject, readRecent, rememberProject, type Recent } from "@/lib/local";
 import { Icon } from "@/components/Icon";
 import { Field } from "@/components/ui";
+import { startTour, Tour } from "@/components/Tour";
 import { Logo } from "@/components/Logo";
 
 type Listed = { id: string; name: string; director: string | null; has_password: boolean; created_at: string };
@@ -33,6 +34,7 @@ export default function Home() {
     setList((data || []) as Listed[]);
   };
   useEffect(() => { setRecent(readRecent()); load(); }, []);
+  const startHomeTour = () => { setShowNew(false); const r = readRecent()[0]; startTour("home", r ? `/p/${r.key}` : undefined); };
 
   /** This device has been inside before: the key it kept opens the door, no password. */
   const savedKey = (p: Listed) => recent.find((r) => r.id === p.id)?.key || recent.find((r) => !r.id && r.name === p.name)?.key;
@@ -71,12 +73,16 @@ export default function Home() {
 
   return (
     <main className="home">
+      <Tour />
       <header className="home__bar">
         <Logo />
-        <button className="btn btn--sm" onClick={() => setShowNew((v) => !v)} aria-expanded={showNew}><Icon name="plus" size={18} /> 새 작품</button>
+        <span className="home__acts">
+          <button className="btn btn--sm btn--quiet" onClick={startHomeTour}><Icon name="wand" size={18} /> 사용법</button>
+          <button className="btn btn--sm" data-tour="new" onClick={() => setShowNew((v) => !v)} aria-expanded={showNew}><Icon name="plus" size={18} /> 새 작품</button>
+        </span>
       </header>
 
-      <section className="home__intro">
+      <section className="home__intro" data-tour="list">
         <h1>제작 중인 작품</h1>
         <p className="lead">내 작품을 눌러 비밀번호를 넣으면 들어가요. 한 번 들어간 휴대폰과 컴퓨터는 다음부터 바로 열려요.</p>
       </section>
@@ -146,7 +152,7 @@ export default function Home() {
         </ul>
       )}
 
-      <section className="home__link" aria-labelledby="h-link">
+      <section className="home__link" aria-labelledby="h-link" data-tour="link">
         <h2 id="h-link">링크로 들어가기</h2>
         <form onSubmit={join} className="row-form">
           <input className="input" value={link} onChange={(e) => setLink(e.target.value)} placeholder="팀에게 받은 링크" aria-label="팀에게 받은 링크" />

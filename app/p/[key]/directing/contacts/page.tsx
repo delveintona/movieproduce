@@ -69,7 +69,7 @@ export default function Contacts() {
 
   return (
     <main className="page">
-      <div className="page__head page__head--row">
+      <div className="page__head page__head--row" data-tour="head">
         <div>
           <h1>연락처</h1>
           <p className="muted">여기 넣은 스태프는 일촬표 스태프 명단에, 배우는 배우 콜타임에 자동으로 들어가요.</p>
@@ -121,7 +121,7 @@ export default function Contacts() {
       {people.status === "ok" && people.rows.length > 0 && shown.length === 0 && <p className="muted">‘{q}’에 맞는 사람이 없어요.</p>}
 
       {people.status === "ok" && people.rows.length > 0 && (
-        <p className="muted small rights__lead">이름 옆 <span className="strong">대본</span>, <span className="strong">콘티</span>를 눌러 개인용 링크에서 볼 수 있는 것을 정해요. 초록색이 볼 수 있는 상태예요.</p>
+        <p className="muted small rights__lead" data-tour="rights">이름 옆 <span className="strong">대본</span>, <span className="strong">콘티</span>를 눌러 개인용 링크에서 볼 수 있는 것을 정해요. 초록색이 볼 수 있는 상태예요.</p>
       )}
 
       {strangers.length > 0 && (

@@ -94,7 +94,7 @@ export default function Cuts() {
 
   return (
     <main className="page">
-      <div className="page__head page__head--row">
+      <div className="page__head page__head--row" data-tour="head">
         <div>
           <h1>컷 체크</h1>
           <p className="muted">현장에서 OK, KEEP, NG를 누르고 테이크를 세요. 모두에게 바로 보여요.</p>

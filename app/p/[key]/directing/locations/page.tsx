@@ -117,7 +117,7 @@ export default function Locations() {
 
   return (
     <main className="page">
-      <div className="page__head page__head--row">
+      <div className="page__head page__head--row" data-tour="head">
         <div>
           <h1>로케이션</h1>
           <p className="muted">헌팅한 곳을 후보로 넣고, 섭외되면 확정으로 바꾸세요. 주소를 넣으면 주변 주차장을 알아서 찾아 둬요.</p>

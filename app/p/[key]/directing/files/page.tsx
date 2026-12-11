@@ -69,7 +69,7 @@ export default function Files() {
         </div>
       </div>
 
-      <label className={`drop${drag ? " is-drag" : ""}`}
+      <label data-tour="drop" className={`drop${drag ? " is-drag" : ""}`}
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); }}>
         <input ref={input} type="file" multiple accept={kind === "대본" ? ".pdf,.hwp,.hwpx,.doc,.docx,.txt,.fdx,image/*" : "image/*,.pdf"} onChange={(e) => e.target.files && upload(e.target.files)} className="visually-hidden" />

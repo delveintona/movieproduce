@@ -25,7 +25,7 @@ type View = {
   locations: { name: string; address?: string; spot?: Spot | null }[];
   scenes: { scene_no: string; place?: string; props?: string; cast?: string[] }[];
   files: { name: string; path: string; kind: string; mime?: string | null; scene_no?: string | null; created_at: string }[];
-  me?: { known: boolean; script: boolean; board: boolean } | null;
+  me?: { known: boolean; dept?: string; script: boolean; board: boolean } | null;
 };
 type FileItem = View["files"][number];
 
@@ -44,14 +44,14 @@ export default function PersonalPage() {
   /** The server only sends what the picked team may see, so reload whenever the team changes. */
   const load = useCallback(async () => {
     if (!who) return;
-    const { data, error } = await db.rpc("actor_view", { p_key: key, p_dept: who.dept, p_name: who.name });
+    const { data, error } = await db.rpc("actor_view", { p_key: key, p_name: who.name });
     if (error) return setState("error");
     if (!data) return setState("missing");
     setV(data as View); setState("ok");
   }, [db, key, who]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setWho(readViewer(key)); }, [key]);
-  useEffect(() => { if (who) db.rpc("register_viewer", { p_key: key, p_name: who.name, p_dept: who.dept }).then(() => {}); }, [who, db, key]);
+  useEffect(() => { if (who) db.rpc("register_viewer", { p_key: key, p_name: who.name }).then(() => {}); }, [who, db, key]);
   useEffect(() => {
     if (!v?.files.length) return;
     db.storage.from(BUCKET).createSignedUrls(v.files.map((f) => f.path), 3600).then(({ data }) => {
@@ -62,13 +62,13 @@ export default function PersonalPage() {
   const enter = (p: Viewer | null) => { saveViewer(key, p); setWho(p); setV(null); setState("loading"); };
 
   if (who === undefined) return null;
-  if (!who) return <WhoAreYou title="처음 한 번만 알려 주세요" body="직무와 이름을 적으면 내 일정과 로케, 소품, 대본이 나와요." onDone={enter} />;
+  if (!who) return <WhoAreYou title="처음 한 번만 알려 주세요" body="이름을 적으면 내 일정과 로케, 소품, 대본이 나와요. 연락처에 올라간 이름 그대로 적어 주세요." onDone={enter} />;
   if (state === "loading") return <main className="page"><Skeleton rows={6} /></main>;
   if (state === "error") return <main className="page"><ErrorBox retry={load} /></main>;
   if (state === "missing" || !v) return <main className="page"><Empty title="이 링크로는 작품을 찾을 수 없어요" body="연출팀에게 개인용 링크를 다시 받아 주세요." /></main>;
 
   const found = v.people.find((p) => p.name === who.name);
-  const me: Person = { name: who.name, dept: who.dept, role: found?.role, character: found?.character };
+  const me: Person = { name: who.name, dept: v.me?.dept || found?.dept || "", role: found?.role, character: found?.character };
   const actor = me.dept === "배우";
   /** The directing team sees the whole prep memo; everyone else only which props there are. */
   const director = me?.dept === "연출부";
@@ -206,7 +206,7 @@ export default function PersonalPage() {
           </>
         )}
       </main>
-      {view && urls[view.path] && <FileViewer doc={{ name: view.name, url: urls[view.path], mime: view.mime }} mark={watermarkText(who)} onClose={() => setView(null)} />}
+      {view && urls[view.path] && <FileViewer doc={{ name: view.name, url: urls[view.path], mime: view.mime }} mark={watermarkText({ name: who.name, dept: me.dept })} onClose={() => setView(null)} />}
     </>
   );
 }
