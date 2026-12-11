@@ -115,7 +115,7 @@ export default function Files() {
           </section>
         );
       })}
-      {view && urls[view.path] && <FileViewer doc={{ name: view.name, url: urls[view.path], mime: view.mime }} mark={watermarkText(viewer || { name: "이름 미확인", dept: "" })} onClose={() => setView(null)} />}
+      {view && urls[view.path] && <FileViewer doc={{ name: view.name, url: urls[view.path], mime: view.mime }} mark={watermarkText(viewer || { name: "이름 미확인", dept: "" })} who={viewer?.name} onClose={() => setView(null)} />}
     </main>
   );
 }

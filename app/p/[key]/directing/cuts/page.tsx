@@ -208,7 +208,7 @@ export default function Cuts() {
       <div className="print-area" aria-hidden="true">
         <CutSheetPaper project={project.name} title={dayTitle} scenes={shown} cuts={cuts.rows} orient={orient} />
       </div>
-      {view && boards[view.path] && <FileViewer doc={{ name: `S#${view.scene_no} 콘티`, url: boards[view.path], mime: view.mime }} mark={watermarkText(readViewer(key) || { name: "이름 미확인", dept: "" })} onClose={() => setView(null)} />}
+      {view && boards[view.path] && <FileViewer doc={{ name: `S#${view.scene_no} 콘티`, url: boards[view.path], mime: view.mime }} mark={watermarkText(readViewer(key) || { name: "이름 미확인", dept: "" })} who={readViewer(key)?.name} onClose={() => setView(null)} />}
     </main>
   );
 }

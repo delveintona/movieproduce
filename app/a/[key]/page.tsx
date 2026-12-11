@@ -201,12 +201,12 @@ export default function PersonalPage() {
                   ))}
                 </ul>
               )}
-              <p className="muted small">열면 화면에 내 이름이 워터마크로 찍혀요. 캡처하거나 밖으로 보내지 말아 주세요.</p>
+              <p className="muted small">열거나 내려받으면 내 이름이 워터마크로 찍혀요. 밖으로 보내지 말아 주세요.</p>
             </section>
           </>
         )}
       </main>
-      {view && urls[view.path] && <FileViewer doc={{ name: view.name, url: urls[view.path], mime: view.mime }} mark={watermarkText({ name: who.name, dept: me.dept })} onClose={() => setView(null)} />}
+      {view && urls[view.path] && <FileViewer doc={{ name: view.name, url: urls[view.path], mime: view.mime }} mark={watermarkText({ name: who.name, dept: me.dept })} who={who.name} onClose={() => setView(null)} />}
     </>
   );
 }

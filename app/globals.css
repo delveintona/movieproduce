@@ -670,3 +670,5 @@ select.input { padding-right: var(--space-xl); }
 .home__acts { display: inline-flex; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .tour__hole { transition: none; } }
 @media (max-width: 480px) { .topbar__help span { display: none; } }
+.viewer__acts { display: inline-flex; align-items: center; gap: var(--space-xs); flex: none; }
+.viewer__dl { background: var(--color-paper); color: var(--color-ink); }
