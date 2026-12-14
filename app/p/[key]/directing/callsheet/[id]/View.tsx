@@ -7,6 +7,7 @@ import { DEFAULT_RULES, draftCastCalls, draftTimetable, koDate, shortDate, sunTi
 import { CallSheetPaper } from "@/components/CallSheetPaper";
 import { CastTimeline, callMessage } from "@/components/CastTimeline";
 import { printDoc, type Orient } from "@/lib/print";
+import { savePdf } from "@/lib/pdf";
 import { Comments } from "@/components/Comments";
 import { Confirm, copyText, Empty, ErrorBox, Field, Skeleton, toast } from "@/components/ui";
 import { dayNotice, dayToCal, saveIcs } from "@/lib/kakao";
@@ -31,6 +32,15 @@ export default function CallSheetEditor() {
   const [aiBusy, setAiBusy] = useState("");
   const [orient, setOrient] = useState<Orient>("portrait");
   const print = (o: Orient) => { setOrient(o); printDoc(o); };
+  const printRef = useRef<HTMLDivElement>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const pdf = async (o: Orient) => {
+    if (!printRef.current || !day || pdfBusy) return;
+    setPdfBusy(true); setOrient(o);
+    try { await savePdf(printRef.current, o, `${project.name} ${day.day_no}회차 일촬표${day.date ? ` ${day.date}` : ""}`); toast("PDF를 저장했어요."); }
+    catch { toast("PDF를 만들지 못했어요. 인쇄 버튼으로 ‘PDF로 저장’을 해 주세요."); }
+    finally { setPdfBusy(false); }
+  };
   const [parkBusy, setParkBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -209,13 +219,13 @@ export default function CallSheetEditor() {
           </div>
           <button className="btn" onClick={() => copyText(dayNotice(project.name, day, d), "단톡방 공지를 복사했어요. 카톡방에 붙여 넣으세요.")}><Icon name="copy" size={18} /> 단톡방 공지 복사</button>
           <button className="btn" disabled={!day.date} onClick={() => saveIcs(`${project.name} ${day.day_no}회차`, project.name, [dayToCal(project.name, day, d)])}><Icon name="calendar" size={18} /> 내 캘린더에 넣기</button>
-          <button className="btn" onClick={() => print("portrait")}><Icon name="print" size={18} /> 세로 인쇄·PDF</button>
-          <button className="btn" onClick={() => print("landscape")}><Icon name="print" size={18} /> 가로 인쇄·PDF</button>
+          <button className="btn" disabled={pdfBusy} onClick={() => pdf("portrait")}><Icon name="print" size={18} /> {pdfBusy ? "PDF 만드는 중" : "PDF 저장 (세로)"}</button>
+          <button className="btn" disabled={pdfBusy} onClick={() => pdf("landscape")}><Icon name="print" size={18} /> PDF 저장 (가로)</button>
+          <button className="btn btn--quiet" onClick={() => print(orient)}><Icon name="print" size={18} /> 인쇄</button>
           {confirmed
             ? <button className="btn btn--quiet" onClick={() => patchDay({ status: "초안" })}>다시 초안으로</button>
             : <button className="btn btn--primary" onClick={() => patchDay({ status: "확정" })}><Icon name="check" size={18} /> 확정하기</button>}
         </div>
-        <p className="muted small">PDF로 받으려면 인쇄 창에서 대상(프린터)을 ‘PDF로 저장’으로 고르세요.</p>
         {!confirmed && <p className="draftnote">자동으로 채운 내용은 초안이에요. 확인하고 고친 뒤 확정하기를 눌러 주세요.</p>}
       </div>
 
@@ -424,7 +434,7 @@ export default function CallSheetEditor() {
           </div>
         </div>
       )}
-      <div className="print-area" aria-hidden="true">
+      <div className="print-area" aria-hidden="true" ref={printRef}>
         <CallSheetPaper project={project} dayNo={day.day_no} date={day.date} status={day.status} d={d} staff={staff} castKeys={castKeys} orient={orient} />
       </div>
     </main>

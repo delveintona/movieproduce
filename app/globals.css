@@ -488,6 +488,10 @@ select.input { padding-right: var(--space-xl); }
 
 /* ---------- printing ---------- */
 .print-area { display: none; }
+/* Drawn off screen for the PDF button: the sheet at its own size, without the on-screen zoom or shadow. */
+.print-area.is-capture { display: block; position: fixed; left: -20000px; top: 0; z-index: -1; pointer-events: none; }
+.print-area.is-capture .paper { zoom: 1; box-shadow: none; margin: 0; }
+.print-area.is-capture .paper__draft { position: static; translate: none; width: fit-content; margin-left: auto; border-radius: 4px; }
 .paperorient { margin-bottom: var(--space-sm); }
 .paper--land { width: 1414px; }
 .land { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: 10px; margin-top: var(--space-xs); align-items: start; }
