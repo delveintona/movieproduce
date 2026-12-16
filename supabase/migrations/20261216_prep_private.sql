@@ -1,0 +1,6 @@
+-- Call sheet option "소품 목록은 연출·제작팀만 보기" (data.prep_private): personal links then get only
+-- the explicit props_list, never names pulled from the props memo. Applied by replacing this line in actor_view:
+--   'props_list', coalesce(nullif(data->>'props_list', ''), data->>'prep')
+-- with
+--   'props_list', case when (data->>'prep_private')::boolean is true then nullif(data->>'props_list', '')
+--                      else coalesce(nullif(data->>'props_list', ''), data->>'prep') end

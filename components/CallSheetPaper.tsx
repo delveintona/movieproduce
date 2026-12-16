@@ -105,8 +105,8 @@ export function CallSheetPaper({ project, dayNo, date, status, d, staff, castKey
           <tbody>
             {staffPairs.map(([a, b], i) => (
               <tr key={i}>
-                <th className="right">{a ? `${a.role || a.dept} - ${a.name}` : ""}</th><td className="mono">{a?.phone || ""}</td>
-                {!land && <><th className="right">{b ? `${b.role || b.dept} - ${b.name}` : ""}</th><td className="mono">{b?.phone || ""}</td></>}
+                <th className="right">{a ? (d.staff_plain ? a.name : `${a.role || a.dept} - ${a.name}`) : ""}</th><td className="mono">{a?.phone || ""}</td>
+                {!land && <><th className="right">{b ? (d.staff_plain ? b.name : `${b.role || b.dept} - ${b.name}`) : ""}</th><td className="mono">{b?.phone || ""}</td></>}
               </tr>
             ))}
             <tr><th colSpan={land ? 1 : 2} className="right">총 인원 수:</th><td colSpan={land ? 1 : 2} className="center">배우포함 총 {staff.length + castRows.length}명</td></tr>
@@ -120,7 +120,7 @@ export function CallSheetPaper({ project, dayNo, date, status, d, staff, castKey
         <thead><tr className="band"><th colSpan={4}>프로덕션 팀 준비사항</th></tr></thead>
         <tbody>
           <tr className="tall">
-            <th className="sub vert">미술<br />소품<br />의상</th><td className="pre">{d.prep}</td>
+            <th className="sub vert">미술<br />소품<br />의상</th><td className="pre">{d.prep_private ? d.props_list : d.prep}</td>
             <th className="sub vert">기<br />타</th><td className="pre">{d.etc}</td>
           </tr>
           <tr className="tall">

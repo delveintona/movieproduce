@@ -47,6 +47,10 @@ export type DayData = {
   scene_ids?: string[];
   rows?: Row[]; cast?: CastCall[];
   staff_ids?: string[];
+  /** Staff list shows name and phone only, no job title. */
+  staff_plain?: boolean;
+  /** The props memo stays with the directing team: left out of the print, the group-chat notice and personal links. */
+  prep_private?: boolean;
   prep?: string; props_list?: string; etc?: string; place_info?: string; notice?: string;
   rules?: { perCut: number; move: number; setup: number };
 };

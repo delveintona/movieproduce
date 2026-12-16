@@ -95,7 +95,8 @@ export function dayNotice(project: string, day: { day_no: number; date: string |
   if (d.title) L.push(`장소 ${d.title.replace(/^\s*\d+\s*회차\s*[:：]\s*/, "")}`);
   if (scenes.length) { L.push("", "촬영 순서"); scenes.forEach((r) => L.push(`${r.start} S#${r.scene_no}${r.place ? ` ${r.place}` : ""}${r.cast?.length ? ` (${r.cast.join(", ")})` : ""}`)); }
   if (d.cast?.length) { L.push("", "배우 콜"); d.cast.forEach((c) => L.push([`${c.name}${c.character ? `(${c.character})` : ""}`, c.call, c.etc].filter(Boolean).join(" "))); }
-  if (d.props_list || d.prep) { L.push("", "소품·준비", (d.props_list || d.prep || "").trim()); }
+  const props = d.prep_private ? d.props_list : d.props_list || d.prep;
+  if (props?.trim()) { L.push("", "소품·준비", props.trim()); }
   if (d.weather || d.rain) L.push("", `날씨 ${[d.weather, d.rain && `강수 ${d.rain}`].filter(Boolean).join(", ")}`);
   if (d.notice) L.push("", "전달 사항", d.notice.trim());
   return L.join("\n").replace(/\n{3,}/g, "\n\n");
