@@ -44,6 +44,11 @@ export function CallSheetPaper({ project, dayNo, date, status, d, staff, castKey
   const cast = (i: number, k: keyof CastCall) => ed && ((s: string) => ed({ cast: (d.cast || []).map((c, j) => (j === i ? { ...c, [k]: s } : c)) }));
   const toggleCast = (r: Row, key: string) => { if (!ed) return; const on = (r.cast || []).includes(key); row(r.id, { cast: on ? (r.cast || []).filter((c) => c !== key) : [...(r.cast || []), key] }); };
   const castRows = d.cast || [];
+  // Columns nobody filled in are left off, so 내용 and NOTE get the room and words stay whole
+  const scenes = rows.filter((r) => r.type === "scene");
+  const used = (k: keyof Row) => scenes.some((r) => r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== "");
+  const showNo = used("scene_no"), showSetup = used("setup"), showCuts = used("cuts"), showOrder = used("order");
+  const ttCols = 5 + castKeys.length + [showNo, showSetup, showCuts, showOrder].filter(Boolean).length;
   const pad = (n: number, min: number) => Math.max(0, min - n);
   const half = Math.ceil(staff.length / 2);
   const staffPairs = land ? staff.map((p) => [p, undefined]) : Array.from({ length: Math.max(half, 1) }).map((_, i) => [staff[i], staff[i + half]]);
@@ -87,18 +92,18 @@ export function CallSheetPaper({ project, dayNo, date, status, d, staff, castKey
   const TT = (<>
       <table className="ps ps--tt">
         <colgroup>
-          <col style={{ width: "11.5%" }} /><col style={{ width: "5%" }} /><col style={{ width: "3%" }} /><col style={{ width: "10%" }} /><col />
-          <col style={{ width: "4.5%" }} /><col style={{ width: "4%" }} />
-          {castKeys.map((c) => <col key={c.key} style={{ width: "2.6%" }} />)}
-          <col style={{ width: "15%" }} /><col style={{ width: "9%" }} />
+          <col style={{ width: "11%" }} />{showNo && <col style={{ width: "5%" }} />}<col style={{ width: "3.2%" }} /><col style={{ width: "14%" }} /><col />
+          {showSetup && <col style={{ width: "5%" }} />}{showCuts && <col style={{ width: "4%" }} />}
+          {castKeys.map((c) => <col key={c.key} style={{ width: "3%" }} />)}
+          <col style={{ width: "17%" }} />{showOrder && <col style={{ width: "9%" }} />}
         </colgroup>
         <thead>
-          <tr className="band"><th colSpan={9 + castKeys.length}>TIME TABLE</th></tr>
+          <tr className="band"><th colSpan={ttCols}>TIME TABLE</th></tr>
           <tr>
-            <th rowSpan={2}>시간</th><th rowSpan={2}>#S</th><th rowSpan={2}>D<br />N</th>
-            <th rowSpan={2}>장소</th><th rowSpan={2}>내용</th><th rowSpan={2}>Set up</th><th rowSpan={2}>Cut</th>
+            <th rowSpan={2}>시간</th>{showNo && <th rowSpan={2}>#S</th>}<th rowSpan={2}>D<br />N</th>
+            <th rowSpan={2}>장소</th><th rowSpan={2}>내용</th>{showSetup && <th rowSpan={2}>Set up</th>}{showCuts && <th rowSpan={2}>Cut</th>}
             {castKeys.length > 0 && <th colSpan={castKeys.length}>Cast</th>}
-            <th rowSpan={2}>NOTE</th><th rowSpan={2}>컷순서</th>
+            <th rowSpan={2}>NOTE</th>{showOrder && <th rowSpan={2}>컷순서</th>}
           </tr>
           <tr>{castKeys.map((c) => <th key={c.key} className="castcol">{c.label}</th>)}</tr>
         </thead>
@@ -106,26 +111,27 @@ export function CallSheetPaper({ project, dayNo, date, status, d, staff, castKey
           {rows.map((r) => r.type === "scene" ? (
             <tr key={r.id} className="r-scene">
               <td className="center mono"><E v={`${r.start}${r.end ? `-${r.end}` : ""}`} on={time(r)} label="시간" /></td>
-              <td className="center strong"><E v={r.scene_no} on={rf(r, "scene_no")} label="씬 번호" /></td><td className="center"><E v={r.dn} on={rf(r, "dn")} label="D/N" /></td>
-              <td className="center small"><E v={r.place} on={rf(r, "place")} label="장소" /></td><td className="strong"><E v={r.text} on={rf(r, "text")} label="내용" /></td>
-              <td className="center"><E v={r.setup} on={rf(r, "setup")} label="세팅" /></td><td className="center"><E v={r.cuts} on={rf(r, "cuts")} label="컷 수" /></td>
+              {showNo && <td className="center strong"><E v={r.scene_no} on={rf(r, "scene_no")} label="씬 번호" /></td>}<td className="center"><E v={r.dn} on={rf(r, "dn")} label="D/N" /></td>
+              <td className="center"><E v={r.place} on={rf(r, "place")} label="장소" /></td><td className="strong"><E v={r.text} on={rf(r, "text")} label="내용" /></td>
+              {showSetup && <td className="center"><E v={r.setup} on={rf(r, "setup")} label="세팅" /></td>}{showCuts && <td className="center"><E v={r.cuts} on={rf(r, "cuts")} label="컷 수" /></td>}
               {castKeys.map((c) => <td key={c.key} className={`center castcol${ed ? " ed-toggle" : ""}`} onClick={ed ? () => toggleCast(r, c.key) : undefined} aria-label={ed ? `${c.label} 출연 켜고 끄기` : undefined} role={ed ? "checkbox" : undefined} aria-checked={ed ? (r.cast || []).includes(c.key) : undefined} tabIndex={ed ? 0 : undefined} onKeyDown={ed ? (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleCast(r, c.key); } } : undefined}>{(r.cast || []).includes(c.key) ? "0" : ""}</td>)}
-              <td className="small"><E v={r.note} on={rf(r, "note")} label="노트" /></td><td className="center small"><E v={r.order} on={rf(r, "order")} label="컷 순서" /></td>
+              <td className="small"><E v={r.note} on={rf(r, "note")} label="노트" /></td>{showOrder && <td className="center small"><E v={r.order} on={rf(r, "order")} label="컷 순서" /></td>}
             </tr>
           ) : (
             <tr key={r.id} className="r-note">
               <td className="center mono strong"><E v={`${r.start}${r.end ? `-${r.end}` : ""}`} on={time(r)} label="시간" /></td>
-              <td colSpan={8 + castKeys.length} className="strong"><E v={r.text} on={rf(r, "text")} label="내용" /></td>
+              <td colSpan={ttCols - 1} className="strong"><E v={r.text} on={rf(r, "text")} label="내용" /></td>
             </tr>
           ))}
-          {rows.length === 0 && <tr><td colSpan={9 + castKeys.length} className="center small">시간표가 비어 있어요</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={ttCols} className="center small">시간표가 비어 있어요</td></tr>}
         </tbody>
       </table>
 
 </>);
   const Cast = (<>
       <div className={land ? "ps-stack" : "ps-split"}>
-        <table className="ps">
+        <table className="ps ps--cast">
+          <colgroup><col style={{ width: "15%" }} /><col style={{ width: "12%" }} /><col style={{ width: "11%" }} /><col style={{ width: "9%" }} /><col style={{ width: "9%" }} /><col style={{ width: "9%" }} /><col /></colgroup>
           <thead>
             <tr className="band"><th colSpan={7}>배우</th></tr>
             <tr><th>배우</th><th>배역</th><th>콜타임</th><th>의상</th><th>분장</th><th>완료</th><th>기타</th></tr>
@@ -152,7 +158,8 @@ export function CallSheetPaper({ project, dayNo, date, status, d, staff, castKey
 
 </>);
   const Prep = (<>
-      <table className="ps">
+      <table className="ps ps--prep">
+        <colgroup><col style={{ width: land ? "11%" : "5%" }} /><col style={{ width: land ? "39%" : "45%" }} /><col style={{ width: land ? "11%" : "5%" }} /><col /></colgroup>
         <thead><tr className="band"><th colSpan={4}>프로덕션 팀 준비사항</th></tr></thead>
         <tbody>
           <tr className="tall">
