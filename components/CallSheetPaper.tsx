@@ -146,7 +146,6 @@ export function CallSheetPaper({ project, dayNo, date, status, d, staff, castKey
                 {!land && <><th className="right">{b ? (d.staff_plain ? b.name : `${b.role || b.dept} - ${b.name}`) : ""}</th><td className="mono">{b?.phone || ""}</td></>}
               </tr>
             ))}
-            <tr><th colSpan={land ? 1 : 2} className="right">총 인원 수:</th><td colSpan={land ? 1 : 2} className="center">배우포함 총 {staff.length + castRows.length}명</td></tr>
           </tbody>
         </table>
       </div>
