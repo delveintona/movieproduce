@@ -28,7 +28,9 @@ export default function CallSheetEditor() {
   const [day, setDay] = useState<ShootDay | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "missing" | "error">("loading");
   const [view, setView] = useState<"edit" | "paper">("edit");
-  const [saved, setSaved] = useState<"saved" | "saving" | "dirty">("saved");
+  const [saved, setSaved] = useState<"idle" | "saved" | "saving" | "dirty">("idle");
+  // "저장됨" fades out a moment after the save lands
+  useEffect(() => { if (saved !== "saved") return; const t = setTimeout(() => setSaved("idle"), 2200); return () => clearTimeout(t); }, [saved]);
   const [aiBusy, setAiBusy] = useState("");
   const [orient, setOrient] = useState<Orient>("portrait");
   const print = (o: Orient) => { setOrient(o); printDoc(o); };
@@ -205,12 +207,12 @@ export default function CallSheetEditor() {
 
   return (
     <main className="page page--wide">
+      <p className="savechip" data-show={saved === "idle" ? undefined : "1"} aria-live="polite">{saved === "saving" || saved === "dirty" ? "저장 중" : "저장됨"}</p>
       <div className="sheethead">
         <a className="back" href={`${base}/directing/callsheet`}><Icon name="back" size={18} /> 일촬표 목록</a>
         <div className="sheethead__row">
           <h1>{day.day_no}회차 일촬표</h1>
           <span className={`tag ${confirmed ? "tag--ok" : "tag--draft"}`}>{day.status}</span>
-          <span className="savestate muted" aria-live="polite">{saved === "saved" ? "저장됨" : saved === "saving" ? "저장 중" : "고치는 중"}</span>
         </div>
         <div className="sheethead__actions">
           <div className="seg" role="tablist" aria-label="보기">
@@ -235,8 +237,9 @@ export default function CallSheetEditor() {
             <button aria-pressed={orient === "portrait"} onClick={() => setOrient("portrait")}>세로</button>
             <button aria-pressed={orient === "landscape"} onClick={() => setOrient("landscape")}>가로</button>
           </div>
+          <p className="muted papertip">칸을 눌러 바로 고칠 수 있어요. 배우 칸의 0은 눌러서 켜고 꺼요. 스태프는 입력하기 5번에서 골라요.</p>
           <div className="paperwrap">
-            <CallSheetPaper project={project} dayNo={day.day_no} date={day.date} status={day.status} d={d} staff={staff} castKeys={castKeys} orient={orient} />
+            <CallSheetPaper project={project} dayNo={day.day_no} date={day.date} status={day.status} d={d} staff={staff} castKeys={castKeys} orient={orient} onEdit={patch} />
           </div>
         </>
       ) : (

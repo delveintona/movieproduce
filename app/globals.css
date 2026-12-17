@@ -178,6 +178,20 @@ select.input { padding-right: var(--space-xl); }
 .sheethead__row { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
 .sheethead__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
 .savestate { font-size: var(--text-sm); }
+/* Autosave note: quiet grey text at the top right, fades in on a change and out after the save */
+.savechip { animation: none; position: fixed; top: 76px; right: var(--space-md); z-index: var(--z-sticky-nav); margin: 0; font-size: var(--text-sm); color: var(--color-muted); opacity: 0; pointer-events: none; transition: opacity var(--dur-long) var(--ease-out); }
+.savechip[data-show="1"] { opacity: 1; transition-duration: var(--dur-short); }
+.papertip { margin: 0 0 var(--space-xs); font-size: var(--text-sm); }
+/* In-place editing on the finished sheet */
+.paper--edit .ed { display: block; min-height: 1.35em; border-radius: 3px; cursor: text; outline: none; transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out); }
+.paper--edit .ed--multi { white-space: pre-wrap; }
+.paper--edit .ed:hover { background: color-mix(in oklab, var(--color-accent-soft) 45%, transparent); }
+.paper--edit .ed:focus, .paper--edit .ed:focus-visible { background: var(--color-sheet); box-shadow: 0 0 0 2px var(--color-accent); }
+.paper--edit .ed-toggle { cursor: pointer; }
+.paper--edit .ed-toggle:hover { background: color-mix(in oklab, var(--color-accent-soft) 45%, transparent); }
+.paper--edit .ed-toggle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .savechip, .paper--edit .ed { transition: none; } }
+@media print { .savechip, .papertip { display: none; } }
 .draftnote { padding: var(--space-sm) var(--space-md); border-radius: var(--radius-input); background: color-mix(in oklab, var(--p-wed) 55%, var(--color-paper)); color: var(--color-ink-2); max-width: none; }
 .editor { display: grid; gap: var(--space-md); max-width: 1080px; }
 .step { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent-deep); font-size: var(--text-sm); letter-spacing: 0; vertical-align: 2px; }
@@ -635,9 +649,9 @@ select.input { padding-right: var(--space-xl); }
 /* Who may open the script and storyboards from the personal link */
 .people .person:has(.rights) { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .rights { display: inline-flex; gap: 4px; }
-.right { font: inherit; font-size: var(--text-xs); min-height: 32px; min-width: 44px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--color-rule); background: var(--color-paper); color: var(--color-muted); cursor: pointer; text-decoration: line-through; transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
-.right[aria-pressed="true"] { background: var(--color-accent-soft); border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-rule)); color: var(--color-accent-deep); font-weight: 600; text-decoration: none; }
-.right:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; transition: none; }
+button.right { font: inherit; font-size: var(--text-xs); min-height: 32px; min-width: 44px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--color-rule); background: var(--color-paper); color: var(--color-muted); cursor: pointer; text-decoration: line-through; transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+button.right[aria-pressed="true"] { background: var(--color-accent-soft); border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-rule)); color: var(--color-accent-deep); font-weight: 600; text-decoration: none; }
+button.right:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; transition: none; }
 .rights__lead { margin: 0 0 var(--space-sm); }
 .visitors { border: 1px dashed var(--color-rule); border-radius: var(--radius-card); padding: var(--space-sm) var(--space-md); }
 @media (max-width: 640px) {
