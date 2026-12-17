@@ -98,6 +98,12 @@ export default function CallSheetEditor() {
   const picked: Scene[] = useMemo(() => (d.scene_ids || []).map((sid) => scenes.rows.find((s) => s.id === sid)).filter(Boolean) as Scene[], [d.scene_ids, scenes.rows]);
   const placeOf = useCallback((s: Scene) => s.place || locs.rows.find((l) => l.id === s.location_id)?.name || "", [locs.rows]);
   const crew = people.rows.filter((p) => p.dept !== "배우");
+  const actors = people.rows.filter((p) => p.dept === "배우");
+  const inCast = (p: { name: string }) => (d.cast || []).some((c) => c.name === p.name);
+  // Pick actors from 연락처 for this day; a new one starts at the staff call time
+  const toggleActor = (p: (typeof actors)[number]) => patch({ cast: inCast(p)
+    ? (d.cast || []).filter((c) => c.name !== p.name)
+    : [...(d.cast || []), { name: p.name, character: p.character || "", call: d.call_time || "", costume: "", makeup: "", done: "", etc: "" }] });
   const staff = d.staff_ids ? crew.filter((p) => d.staff_ids!.includes(p.id)) : crew;
 
   const castKeys = useMemo(() => {
@@ -357,7 +363,19 @@ export default function CallSheetEditor() {
 
           <section className="card" aria-labelledby="s4">
             <h2 id="s4"><span className="step mono">4</span> 배우 콜타임</h2>
-            <p className="muted">배우마다 첫 씬 1시간 전에 콜, 마지막 씬이 끝나면 완료로 채웠어요. 시간을 고치면 아래 그림도 바로 바뀌어요.</p>
+            <p className="muted">씬에 배우가 들어 있으면 첫 씬 1시간 전 콜로 자동으로 채워요. 연락처의 배우를 눌러 이 회차에 넣거나 뺄 수도 있어요.</p>
+            {actors.length > 0 ? (
+              <ul className="checks" aria-label="이 회차에 나오는 배우">
+                {actors.map((p) => (
+                  <li key={p.id}>
+                    <label className="check">
+                      <input type="checkbox" checked={inCast(p)} onChange={() => toggleActor(p)} />
+                      <span>{p.name}{p.character ? ` (${p.character})` : ""}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted">연락처에 배우를 넣으면 여기서 골라 넣을 수 있어요. <a href={`${base}/directing/contacts`}>연락처 넣기</a></p>}
             {(d.cast || []).length > 0 && (
               <>
                 <CastTimeline cast={d.cast || []} rows={d.rows || []} />
@@ -370,7 +388,7 @@ export default function CallSheetEditor() {
                 </div>
               </>
             )}
-            {(d.cast || []).length === 0 ? <p className="muted">씬에 배우가 들어 있으면 자동으로 생겨요.</p> : (
+            {(d.cast || []).length === 0 ? null : (
               <div className="tablewrap">
                 <table className="table">
                   <thead><tr><th>배우</th><th>배역</th><th>콜타임</th><th>의상</th><th>분장</th><th>완료</th><th>기타</th></tr></thead>
