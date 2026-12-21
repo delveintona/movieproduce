@@ -72,10 +72,12 @@ export default function TakeLog() {
     if (!slate.s.trim() || !slate.c.trim() || slate.t < 1) return toast("씬, 컷, 테이크 번호를 확인해 주세요.");
     setBusy(true);
     try {
-      const [row] = await takes.insert({ scene_no: slate.s.trim(), cut_no: slate.c.trim(), take_no: slate.t, result: slate.result || "OK", memo: slate.memo.trim() } as any);
+      const result = slate.result || "OK";
+      const [row] = await takes.insert({ scene_no: slate.s.trim(), cut_no: slate.c.trim(), take_no: slate.t, result, memo: slate.memo.trim() } as any);
       if (row) setFresh(row.id);
-      toast(`S#${slate.s} C#${slate.c} T${slate.t} 기록했어요.`);
-      setSlate({ t: slate.t + 1, result: "", memo: "" });
+      // OK closes the cut: on to the next cut, take 1. KEEP and NG go again: next take, same cut.
+      if (result === "OK") { toast(`S#${slate.s} C#${slate.c} T${slate.t} OK. 다음 컷으로 넘어가요.`); setSlate({ c: step(slate.c, 1), t: 1, result: "", memo: "" }); }
+      else { toast(`S#${slate.s} C#${slate.c} T${slate.t} ${result} 기록했어요.`); setSlate({ t: slate.t + 1, result: "", memo: "" }); }
     } catch { toast("기록하지 못했어요. 인터넷 연결을 확인해 주세요."); }
     setBusy(false);
   };
@@ -122,7 +124,7 @@ export default function TakeLog() {
         <button className="btn btn--primary slate__go" onClick={confirm} disabled={busy || !ready}>
           <Icon name="check" size={22} /> 확정 <span className="mono">S#{slate.s} C#{slate.c} T{slate.t}</span>
         </button>
-        <p className="muted small">결과를 안 고르고 확정하면 OK로 들어가고, 메모 칸은 비워져요. 확정하면 아래 표에 씬·컷·테이크 순서로 들어가고 테이크가 하나 올라가요. 방금 넣은 줄은 초록색이에요. 표의 숫자와 메모는 눌러서 고칠 수 있어요.</p>
+        <p className="muted small">결과를 안 고르면 OK로 들어가요. OK면 다음 컷 1테이크로, KEEP·NG면 같은 컷 다음 테이크로 넘어가요. 메모 칸은 비워지고, 기록은 아래 표에 씬·컷·테이크 순서로 들어가요. 방금 넣은 줄은 초록색이에요. 표의 숫자와 메모는 눌러서 고칠 수 있어요.</p>
       </section>
 
       {pinned && (
