@@ -43,7 +43,7 @@ export default function TakeLog() {
   const days = useMemo(() => Array.from(new Set(takes.rows.map((t) => dayOf(t.created_at)))).sort().reverse(), [takes.rows]);
   useEffect(() => { if (!day && days.length) setDay(days.includes(dayOf(new Date().toISOString())) ? dayOf(new Date().toISOString()) : "all"); }, [days, day]);
   const shown = useMemo(() => takes.rows.filter((t) => !day || day === "all" || dayOf(t.created_at) === day).sort(byOrder), [takes.rows, day]);
-  const latest = useMemo(() => [...shown].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)), [shown]);
+  const latest = shown; // already in scene, cut, take order
   const [fresh, setFresh] = useState("");
   // When the big slate scrolls away, a slim copy stays pinned under the header.
   const slateRef = useRef<HTMLDivElement>(null);
@@ -121,7 +121,7 @@ export default function TakeLog() {
         <button className="btn btn--primary slate__go" onClick={confirm} disabled={busy || !ready}>
           <Icon name="check" size={22} /> 확정 <span className="mono">S#{slate.s} C#{slate.c} T{slate.t}</span>
         </button>
-        <p className="muted small">결과를 안 고르고 확정하면 OK로 들어가요. 확정하면 바로 아래 표 맨 위에 들어가고 테이크가 하나 올라가요. 표의 숫자와 메모는 눌러서 고칠 수 있어요.</p>
+        <p className="muted small">결과를 안 고르고 확정하면 OK로 들어가요. 확정하면 아래 표에 씬·컷·테이크 순서로 들어가고 테이크가 하나 올라가요. 방금 넣은 줄은 초록색이에요. 표의 숫자와 메모는 눌러서 고칠 수 있어요.</p>
       </section>
 
       {pinned && (
@@ -153,7 +153,7 @@ export default function TakeLog() {
       {takes.status === "ok" && shown.length === 0 && <Empty title="아직 기록이 없어요" body="위에서 번호를 맞추고 확정을 누르면 여기에 표로 쌓여요." />}
 
       {shown.length > 0 && (
-        <ol className="takelist" aria-label="기록한 테이크, 최근 것이 위">
+        <ol className="takelist" aria-label="기록한 테이크, 씬·컷·테이크 순">
           <li className="takelist__head" aria-hidden="true"><span>S#</span><span>C#</span><span>T#</span><span>결과</span><span>메모</span><span /></li>
           {latest.map((t) => (
             <li key={t.id} className={`takelist__row${t.id === fresh ? " is-fresh" : ""}`}>
