@@ -45,6 +45,7 @@ export default function TakeLog() {
   const shown = useMemo(() => takes.rows.filter((t) => !day || day === "all" || dayOf(t.created_at) === day).sort(byOrder), [takes.rows, day]);
   const latest = shown; // already in scene, cut, take order
   const [fresh, setFresh] = useState("");
+  const [editing, setEditing] = useState<Take | null>(null);
   // When the big slate scrolls away, a slim copy stays pinned under the header.
   const slateRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
@@ -161,12 +162,14 @@ export default function TakeLog() {
               <SaveInput className="input takelist__num mono" inputMode="numeric" aria-label="컷 번호" value={t.cut_no} onFocus={(e) => e.currentTarget.select()} onSave={(v) => v.trim() && takes.update(t.id, { cut_no: v.trim() } as any).catch(() => toast("저장하지 못했어요."))} />
               <SaveInput className="input takelist__num mono" inputMode="numeric" aria-label="테이크 번호" value={String(t.take_no)} onFocus={(e) => e.currentTarget.select()} onSave={(v) => num(v) > 0 && takes.update(t.id, { take_no: num(v) } as any).catch(() => toast("저장하지 못했어요."))} />
               <button className={`takes__res stbtn stbtn--${(t.result || "none").toLowerCase()}`} aria-pressed={!!t.result} onClick={() => cycle(t)} aria-label="결과 바꾸기">{t.result || "–"}</button>
-              <SaveInput className="input takelist__memo" aria-label="메모" placeholder={hhmm(t.created_at)} value={t.memo} onSave={(v) => takes.update(t.id, { memo: v } as any).catch(() => toast("저장하지 못했어요."))} />
+              <button type="button" className={`takelist__memo${t.memo ? "" : " is-empty"}`} onClick={() => setEditing(t)} aria-label={`메모 크게 보고 고치기: ${t.memo || "비어 있음"}`}>{t.memo || hhmm(t.created_at)}</button>
               <Confirm label={`S#${t.scene_no} C#${t.cut_no} T${t.take_no} 지우기`} onYes={() => takes.remove(t.id).catch(() => toast("지우지 못했어요."))} />
             </li>
           ))}
         </ol>
       )}
+
+      {editing && <MemoSheet take={editing} onClose={() => setEditing(null)} onSave={(v) => { const id = editing.id; setEditing(null); if (v !== editing.memo) takes.update(id, { memo: v } as any).catch(() => toast("저장하지 못했어요.")); }} />}
 
       <div className="print-area" aria-hidden="true" ref={printRef}>
         <article className="paper">
@@ -188,6 +191,32 @@ export default function TakeLog() {
         </article>
       </div>
     </main>
+  );
+}
+
+function MemoSheet({ take, onClose, onSave }: { take: Take; onClose: () => void; onSave: (v: string) => void }) {
+  const [v, setV] = useState(take.memo);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return (
+    <div className="sheet" role="dialog" aria-modal="true" aria-label="메모 고치기" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="sheet__box">
+        <div className="sheet__head">
+          <h3 className="mono">S#{take.scene_no} C#{take.cut_no} T{take.take_no}{take.result ? ` · ${take.result}` : ""}</h3>
+          <button className="iconbtn" onClick={onClose} aria-label="닫기"><Icon name="close" /></button>
+        </div>
+        <textarea ref={ref} className="input textarea sheet__text" rows={6} value={v} onChange={(e) => setV(e.target.value)} placeholder="무슨 씬인지, 이 테이크 특이사항" />
+        <div className="btnrow sheet__btns">
+          <button className="btn" onClick={onClose}>취소</button>
+          <button className="btn btn--primary" onClick={() => onSave(v.trim())}><Icon name="check" size={18} /> 저장</button>
+        </div>
+      </div>
+    </div>
   );
 }
 
