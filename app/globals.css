@@ -920,3 +920,11 @@ a.nb__name:focus-visible { outline: 2px solid var(--color-focus); outline-offset
   .takelist__head, .takelist__row { grid-template-columns: 2.6em 2.6em 2.6em 3.8em minmax(0, 1fr) auto; gap: 4px; }
   .takelist .takes__res { font-size: var(--text-xs); padding: 0 2px; }
 }
+.minislate { position: fixed; left: 50%; translate: -50% 0; width: min(760px, calc(100% - 16px)); margin-top: 6px; z-index: var(--z-sticky); display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: var(--radius-card); background: color-mix(in oklab, var(--color-paper) 94%, transparent); backdrop-filter: blur(8px); box-shadow: 0 0 0 1px var(--color-rule), var(--shadow-card); }
+.mini { flex: 1; min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr) 30px; align-items: center; gap: 2px; }
+.mini__btn { display: grid; place-items: center; width: 30px; height: 42px; border: 0; border-radius: 10px; background: var(--color-paper-3); color: var(--color-ink); cursor: pointer; }
+.mini__btn--plus { background: var(--color-accent-soft); color: var(--color-accent-deep); }
+.mini__btn:active { transform: scale(0.94); }
+.mini__val { display: grid; justify-items: center; line-height: 1; font-size: 1.05rem; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.mini__label { font-size: 10px; font-weight: 500; color: var(--color-muted); margin-bottom: 2px; }
+.minislate__go { flex: none; min-height: 42px; padding: 0 8px; gap: 2px; }

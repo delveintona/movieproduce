@@ -45,6 +45,20 @@ export default function TakeLog() {
   const shown = useMemo(() => takes.rows.filter((t) => !day || day === "all" || dayOf(t.created_at) === day).sort(byOrder), [takes.rows, day]);
   const latest = useMemo(() => [...shown].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)), [shown]);
   const [fresh, setFresh] = useState("");
+  // When the big slate scrolls away, a slim copy stays pinned under the header.
+  const slateRef = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState(false);
+  const [pinTop, setPinTop] = useState(56);
+  useEffect(() => {
+    const el = slateRef.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => {
+      const off = (sel: string) => { const n = document.querySelector(sel); if (!n) return 0; const r = n.getBoundingClientRect(); return r.top < 120 ? r.bottom : 0; };
+      setPinTop(Math.max(off(".topbar"), off(".tabs")));
+      setPinned(!e.isIntersecting && e.boundingClientRect.top < 0);
+    }, { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   const scenes = useMemo(() => Array.from(new Set(shown.map((t) => t.scene_no))), [shown]);
 
   const nextScene = () => setSlate({ s: step(slate.s, 1), c: "1", t: 1, memo: "", result: "" });
@@ -92,7 +106,7 @@ export default function TakeLog() {
       </div>
 
       <section className="slate" aria-label="슬레이트">
-        <div className="slate__nums">
+        <div className="slate__nums" ref={slateRef}>
           <Counter label="씬" value={slate.s} onChange={(v) => setSlate({ s: v })} onMinus={prevScene} onPlus={nextScene} />
           <Counter label="컷" value={slate.c} onChange={(v) => setSlate({ c: v })} onMinus={prevCut} onPlus={nextCut} />
           <Counter label="테이크" value={String(slate.t)} onChange={(v) => setSlate({ t: Math.max(1, num(v)) })} onMinus={() => setSlate({ t: Math.max(1, slate.t - 1) })} onPlus={() => setSlate({ t: slate.t + 1 })} numeric />
@@ -109,6 +123,15 @@ export default function TakeLog() {
         </button>
         <p className="muted small">확정하면 바로 아래 표 맨 위에 들어가고 테이크가 하나 올라가요. 표의 숫자와 메모는 눌러서 고칠 수 있어요.</p>
       </section>
+
+      {pinned && (
+        <div className="minislate" style={{ top: pinTop }} role="group" aria-label="번호 넘기기">
+          <Mini label="S" value={slate.s} onMinus={prevScene} onPlus={nextScene} />
+          <Mini label="C" value={slate.c} onMinus={prevCut} onPlus={nextCut} />
+          <Mini label="T" value={String(slate.t)} onMinus={() => setSlate({ t: Math.max(1, slate.t - 1) })} onPlus={() => setSlate({ t: slate.t + 1 })} />
+          <button className="btn btn--primary minislate__go" onClick={confirm} disabled={busy || !ready} aria-label={`확정 S#${slate.s} C#${slate.c} T${slate.t}`}><Icon name="check" size={18} /> 확정</button>
+        </div>
+      )}
 
       <div className="filterbar">
         <h2 className="takes__title">씬·컷·테이크표</h2>
@@ -165,6 +188,17 @@ export default function TakeLog() {
         </article>
       </div>
     </main>
+  );
+}
+
+function Mini({ label, value, onMinus, onPlus }: { label: string; value: string; onMinus: () => void; onPlus: () => void }) {
+  const name = label === "S" ? "씬" : label === "C" ? "컷" : "테이크";
+  return (
+    <div className="mini">
+      <button className="mini__btn" aria-label={`${name} 하나 빼기`} onClick={onMinus}><Icon name="minus" size={18} /></button>
+      <span className="mini__val mono"><span className="mini__label">{label}</span>{value}</span>
+      <button className="mini__btn mini__btn--plus" aria-label={`다음 ${name}`} onClick={onPlus}><Icon name="plus" size={18} /></button>
+    </div>
   );
 }
 
