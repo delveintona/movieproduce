@@ -100,8 +100,9 @@ export default function Cuts() {
           <p className="muted">현장에서 OK, KEEP, NG를 누르고 테이크를 세요. 모두에게 바로 보여요.</p>
         </div>
         <div className="btnrow">
+          <a className="btn btn--primary" href={`${base}/directing/cuts/log`}><Icon name="clapper" size={18} /> 빠른 테이크 기록</a>
           <button className="btn" onClick={() => { setPasting((v) => !v); setAdding(false); }}><Icon name="wand" size={18} /> 시나리오 붙여넣기</button>
-          <button className="btn btn--primary" onClick={() => { setAdding((v) => !v); setPasting(false); setEditId(null); setForm(blankScene); }}><Icon name="plus" size={18} /> 씬 추가</button>
+          <button className="btn" onClick={() => { setAdding((v) => !v); setPasting(false); setEditId(null); setForm(blankScene); }}><Icon name="plus" size={18} /> 씬 추가</button>
         </div>
       </div>
 

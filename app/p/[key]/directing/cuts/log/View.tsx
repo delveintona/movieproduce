@@ -1,0 +1,186 @@
+"use client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useProject, useRows } from "@/lib/data";
+import { Confirm, Empty, ErrorBox, SaveInput, Skeleton, toast } from "@/components/ui";
+import { Icon } from "@/components/Icon";
+import { savePdf } from "@/lib/pdf";
+
+type Take = { id: string; project_id: string; scene_no: string; cut_no: string; take_no: number; result: string; memo: string; created_at: string };
+type Slate = { s: string; c: string; t: number; memo: string; result: string };
+
+const RESULTS = ["OK", "KEEP", "NG"] as const;
+const num = (v: string) => parseInt(v, 10) || 0;
+/** "3" → "4", "12A" → "13": the number moves, a letter suffix is dropped. */
+const step = (v: string, d: number) => String(Math.max(1, num(v) + d));
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
+const byOrder = (a: Take, b: Take) => num(a.scene_no) - num(b.scene_no) || a.scene_no.localeCompare(b.scene_no) || num(a.cut_no) - num(b.cut_no) || a.cut_no.localeCompare(b.cut_no) || a.take_no - b.take_no || a.created_at.localeCompare(b.created_at);
+
+export default function TakeLog() {
+  const { project, key, base } = useProject();
+  const takes = useRows<Take>("takes", [{ col: "created_at" }]);
+  const store = `mp.slate.${key}`;
+  const [slate, setSlateRaw] = useState<Slate>({ s: "1", c: "1", t: 1, memo: "", result: "" });
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [day, setDay] = useState<string>("");
+  const printRef = useRef<HTMLDivElement>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+
+  const setSlate = (p: Partial<Slate>) => setSlateRaw((cur) => { const n = { ...cur, ...p }; try { localStorage.setItem(store, JSON.stringify(n)); } catch {} return n; });
+
+  // Pick up where this phone left off; otherwise the take after the last one anyone recorded.
+  useEffect(() => {
+    if (ready || takes.status !== "ok") return;
+    let saved: Slate | null = null;
+    try { saved = JSON.parse(localStorage.getItem(store) || "null"); } catch {}
+    const last = takes.rows[takes.rows.length - 1];
+    if (saved?.s) setSlateRaw(saved);
+    else if (last) setSlateRaw({ s: last.scene_no, c: last.cut_no, t: last.take_no + 1, memo: last.memo || "", result: "" });
+    setReady(true);
+  }, [takes.status, takes.rows, ready, store]);
+
+  const days = useMemo(() => Array.from(new Set(takes.rows.map((t) => dayOf(t.created_at)))).sort().reverse(), [takes.rows]);
+  useEffect(() => { if (!day && days.length) setDay(days.includes(dayOf(new Date().toISOString())) ? dayOf(new Date().toISOString()) : "all"); }, [days, day]);
+  const shown = useMemo(() => takes.rows.filter((t) => !day || day === "all" || dayOf(t.created_at) === day).sort(byOrder), [takes.rows, day]);
+  const scenes = useMemo(() => Array.from(new Set(shown.map((t) => t.scene_no))), [shown]);
+
+  const nextScene = () => setSlate({ s: step(slate.s, 1), c: "1", t: 1, memo: "", result: "" });
+  const prevScene = () => setSlate({ s: step(slate.s, -1), c: "1", t: 1, result: "" });
+  const nextCut = () => setSlate({ c: step(slate.c, 1), t: 1, result: "" });
+  const prevCut = () => setSlate({ c: step(slate.c, -1), t: 1, result: "" });
+
+  const confirm = async () => {
+    if (busy) return;
+    if (!slate.s.trim() || !slate.c.trim() || slate.t < 1) return toast("씬, 컷, 테이크 번호를 확인해 주세요.");
+    setBusy(true);
+    try {
+      await takes.insert({ scene_no: slate.s.trim(), cut_no: slate.c.trim(), take_no: slate.t, result: slate.result, memo: slate.memo.trim() } as any);
+      toast(`S#${slate.s} C#${slate.c} T${slate.t} 기록했어요.`);
+      setSlate({ t: slate.t + 1, result: "" });
+    } catch { toast("기록하지 못했어요. 인터넷 연결을 확인해 주세요."); }
+    setBusy(false);
+  };
+
+  const cycle = (t: Take) => {
+    const order = ["", ...RESULTS];
+    const next = order[(order.indexOf(t.result) + 1) % order.length];
+    takes.update(t.id, { result: next } as any).catch(() => toast("저장하지 못했어요."));
+  };
+
+  const pdf = async () => {
+    if (!printRef.current || pdfBusy) return;
+    setPdfBusy(true);
+    try { await savePdf(printRef.current, "portrait", `${project.name} 씬컷테이크표${day && day !== "all" ? ` ${day}` : ""}`); toast("PDF를 저장했어요."); }
+    catch { toast("PDF를 만들지 못했어요."); }
+    setPdfBusy(false);
+  };
+
+  const title = day && day !== "all" ? day : "전체";
+
+  return (
+    <main className="page">
+      <div className="page__head page__head--row">
+        <div>
+          <h1>빠른 테이크 기록</h1>
+          <p className="muted">번호를 넘기고 확정을 누르면 아래 씬·컷·테이크표에 바로 쌓여요.</p>
+        </div>
+        <div className="btnrow"><a className="btn" href={`${base}/directing/cuts`}><Icon name="back" size={18} /> 컷 체크</a></div>
+      </div>
+
+      <section className="slate" aria-label="슬레이트">
+        <div className="slate__nums">
+          <Counter label="씬" value={slate.s} onChange={(v) => setSlate({ s: v })} onMinus={prevScene} onPlus={nextScene} />
+          <Counter label="컷" value={slate.c} onChange={(v) => setSlate({ c: v })} onMinus={prevCut} onPlus={nextCut} />
+          <Counter label="테이크" value={String(slate.t)} onChange={(v) => setSlate({ t: Math.max(1, num(v)) })} onMinus={() => setSlate({ t: Math.max(1, slate.t - 1) })} onPlus={() => setSlate({ t: slate.t + 1 })} numeric />
+        </div>
+        <div className="slate__res" role="group" aria-label="결과 (안 골라도 돼요)">
+          {RESULTS.map((r) => <button key={r} className={`stbtn stbtn--${r.toLowerCase()}`} aria-pressed={slate.result === r} onClick={() => setSlate({ result: slate.result === r ? "" : r })}>{r}</button>)}
+        </div>
+        <label className="field">
+          <span className="field__label">메모: 무슨 씬인지, 이 테이크 특이사항</span>
+          <textarea className="input textarea slate__memo" rows={2} value={slate.memo} onChange={(e) => setSlate({ memo: e.target.value })} placeholder="예: 서점, 유예서 책 고르는 장면 / 마지막에 소리 들어옴" />
+        </label>
+        <button className="btn btn--primary slate__go" onClick={confirm} disabled={busy || !ready}>
+          <Icon name="check" size={22} /> 확정 <span className="mono">S#{slate.s} C#{slate.c} T{slate.t}</span>
+        </button>
+        <p className="muted small">확정하면 테이크가 하나 올라가요. 씬을 넘기면 메모가 비워져요.</p>
+      </section>
+
+      <div className="filterbar">
+        <h2 className="takes__title">씬·컷·테이크표</h2>
+        {days.length > 0 && (
+          <label className="field field--inline">
+            <span className="field__label">날짜</span>
+            <select className="input" value={day} onChange={(e) => setDay(e.target.value)}>
+              <option value="all">전체</option>
+              {days.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </label>
+        )}
+        {shown.length > 0 && <button className="btn btn--sm" onClick={pdf} disabled={pdfBusy}><Icon name="print" size={16} /> {pdfBusy ? "PDF 만드는 중" : "PDF 저장"}</button>}
+        {shown.length > 0 && <p className="tally"><span className="mono strong">{shown.length}</span>테이크 · OK <span className="mono strong">{shown.filter((t) => t.result === "OK").length}</span></p>}
+      </div>
+
+      {takes.status === "loading" && <Skeleton rows={4} />}
+      {takes.status === "error" && <ErrorBox retry={takes.reload} />}
+      {takes.status === "ok" && shown.length === 0 && <Empty title="아직 기록이 없어요" body="위에서 번호를 맞추고 확정을 누르면 여기에 표로 쌓여요." />}
+
+      {shown.length > 0 && (
+        <div className="takes">
+          <table className="takes__table">
+            <thead><tr><th>S#</th><th>C#</th><th>T#</th><th>결과</th><th>메모</th><th>시각</th><th aria-label="지우기" /></tr></thead>
+            {scenes.map((s) => (
+              <tbody key={s}>
+                {shown.filter((t) => t.scene_no === s).map((t, i, arr) => (
+                  <tr key={t.id} className={i > 0 && arr[i - 1].cut_no !== t.cut_no ? "takes__newcut" : undefined}>
+                    <td className="mono strong">{i === 0 ? s : ""}</td>
+                    <td className="mono">{i === 0 || arr[i - 1].cut_no !== t.cut_no ? t.cut_no : ""}</td>
+                    <td className="mono">{t.take_no}</td>
+                    <td><button className={`takes__res stbtn stbtn--${(t.result || "none").toLowerCase()}`} aria-pressed={!!t.result} onClick={() => cycle(t)} aria-label="결과 바꾸기">{t.result || "–"}</button></td>
+                    <td><SaveInput className="input takes__memo" aria-label="메모" value={t.memo} onSave={(v) => takes.update(t.id, { memo: v } as any).catch(() => toast("저장하지 못했어요."))} /></td>
+                    <td className="mono muted">{hhmm(t.created_at)}</td>
+                    <td><Confirm label="이 테이크 지우기" onYes={() => takes.remove(t.id).catch(() => toast("지우지 못했어요."))} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      )}
+
+      <div className="print-area" aria-hidden="true" ref={printRef}>
+        <article className="paper">
+          <table className="ps">
+            <colgroup><col style={{ width: "8%" }} /><col style={{ width: "8%" }} /><col style={{ width: "8%" }} /><col style={{ width: "10%" }} /><col /><col style={{ width: "10%" }} /></colgroup>
+            <thead>
+              <tr className="band"><th colSpan={6}>{project.name} 씬·컷·테이크표 ({title})</th></tr>
+              <tr><th>S#</th><th>C#</th><th>T#</th><th>결과</th><th>메모</th><th>시각</th></tr>
+            </thead>
+            {scenes.map((s) => (
+              <tbody key={s}>
+                <tr className="band"><td colSpan={6} style={{ textAlign: "left" }}>S#{s}</td></tr>
+                {shown.filter((t) => t.scene_no === s).map((t) => (
+                  <tr key={t.id}><td className="center mono">{t.scene_no}</td><td className="center mono">{t.cut_no}</td><td className="center mono">{t.take_no}</td><td className="center strong">{t.result}</td><td>{t.memo}</td><td className="center mono">{hhmm(t.created_at)}</td></tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </article>
+      </div>
+    </main>
+  );
+}
+
+function Counter({ label, value, onChange, onMinus, onPlus, numeric }: { label: string; value: string; onChange: (v: string) => void; onMinus: () => void; onPlus: () => void; numeric?: boolean }) {
+  return (
+    <div className="counter">
+      <span className="counter__label">{label}</span>
+      <input className="counter__val mono" aria-label={`${label} 번호`} inputMode={numeric ? "numeric" : "text"} value={value} onChange={(e) => onChange(e.target.value)} onFocus={(e) => e.target.select()} />
+      <div className="counter__row">
+        <button className="counter__btn" aria-label={`${label} 하나 빼기`} onClick={onMinus}><Icon name="minus" size={26} /></button>
+        <button className="counter__btn counter__btn--plus" aria-label={`다음 ${label}`} onClick={onPlus}><Icon name="plus" size={26} /></button>
+      </div>
+    </div>
+  );
+}
