@@ -91,7 +91,7 @@ export default function TakeLog() {
   const pdf = async () => {
     if (!printRef.current || pdfBusy) return;
     setPdfBusy(true);
-    try { await savePdf(printRef.current, "portrait", `${project.name} 씬컷테이크표${day && day !== "all" ? ` ${day}` : ""}`); toast("PDF를 저장했어요."); }
+    try { await savePdf(printRef.current, "portrait", `${project.name} 씬컷테이크표${day && day !== "all" ? ` ${day}` : ""}`, { rows: "tbody tr:not(.band)", head: "thead" }); toast("PDF를 저장했어요."); }
     catch { toast("PDF를 만들지 못했어요."); }
     setPdfBusy(false);
   };
