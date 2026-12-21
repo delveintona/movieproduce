@@ -43,6 +43,8 @@ export default function TakeLog() {
   const days = useMemo(() => Array.from(new Set(takes.rows.map((t) => dayOf(t.created_at)))).sort().reverse(), [takes.rows]);
   useEffect(() => { if (!day && days.length) setDay(days.includes(dayOf(new Date().toISOString())) ? dayOf(new Date().toISOString()) : "all"); }, [days, day]);
   const shown = useMemo(() => takes.rows.filter((t) => !day || day === "all" || dayOf(t.created_at) === day).sort(byOrder), [takes.rows, day]);
+  const latest = useMemo(() => [...shown].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)), [shown]);
+  const [fresh, setFresh] = useState("");
   const scenes = useMemo(() => Array.from(new Set(shown.map((t) => t.scene_no))), [shown]);
 
   const nextScene = () => setSlate({ s: step(slate.s, 1), c: "1", t: 1, memo: "", result: "" });
@@ -55,7 +57,8 @@ export default function TakeLog() {
     if (!slate.s.trim() || !slate.c.trim() || slate.t < 1) return toast("씬, 컷, 테이크 번호를 확인해 주세요.");
     setBusy(true);
     try {
-      await takes.insert({ scene_no: slate.s.trim(), cut_no: slate.c.trim(), take_no: slate.t, result: slate.result, memo: slate.memo.trim() } as any);
+      const [row] = await takes.insert({ scene_no: slate.s.trim(), cut_no: slate.c.trim(), take_no: slate.t, result: slate.result, memo: slate.memo.trim() } as any);
+      if (row) setFresh(row.id);
       toast(`S#${slate.s} C#${slate.c} T${slate.t} 기록했어요.`);
       setSlate({ t: slate.t + 1, result: "" });
     } catch { toast("기록하지 못했어요. 인터넷 연결을 확인해 주세요."); }
@@ -104,7 +107,7 @@ export default function TakeLog() {
         <button className="btn btn--primary slate__go" onClick={confirm} disabled={busy || !ready}>
           <Icon name="check" size={22} /> 확정 <span className="mono">S#{slate.s} C#{slate.c} T{slate.t}</span>
         </button>
-        <p className="muted small">확정하면 테이크가 하나 올라가요. 씬을 넘기면 메모가 비워져요.</p>
+        <p className="muted small">확정하면 바로 아래 표 맨 위에 들어가고 테이크가 하나 올라가요. 표의 숫자와 메모는 눌러서 고칠 수 있어요.</p>
       </section>
 
       <div className="filterbar">
@@ -127,26 +130,19 @@ export default function TakeLog() {
       {takes.status === "ok" && shown.length === 0 && <Empty title="아직 기록이 없어요" body="위에서 번호를 맞추고 확정을 누르면 여기에 표로 쌓여요." />}
 
       {shown.length > 0 && (
-        <div className="takes">
-          <table className="takes__table">
-            <thead><tr><th>S#</th><th>C#</th><th>T#</th><th>결과</th><th>메모</th><th>시각</th><th aria-label="지우기" /></tr></thead>
-            {scenes.map((s) => (
-              <tbody key={s}>
-                {shown.filter((t) => t.scene_no === s).map((t, i, arr) => (
-                  <tr key={t.id} className={i > 0 && arr[i - 1].cut_no !== t.cut_no ? "takes__newcut" : undefined}>
-                    <td className="mono strong">{i === 0 ? s : ""}</td>
-                    <td className="mono">{i === 0 || arr[i - 1].cut_no !== t.cut_no ? t.cut_no : ""}</td>
-                    <td className="mono">{t.take_no}</td>
-                    <td><button className={`takes__res stbtn stbtn--${(t.result || "none").toLowerCase()}`} aria-pressed={!!t.result} onClick={() => cycle(t)} aria-label="결과 바꾸기">{t.result || "–"}</button></td>
-                    <td><SaveInput className="input takes__memo" aria-label="메모" value={t.memo} onSave={(v) => takes.update(t.id, { memo: v } as any).catch(() => toast("저장하지 못했어요."))} /></td>
-                    <td className="mono muted">{hhmm(t.created_at)}</td>
-                    <td><Confirm label="이 테이크 지우기" onYes={() => takes.remove(t.id).catch(() => toast("지우지 못했어요."))} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            ))}
-          </table>
-        </div>
+        <ol className="takelist" aria-label="기록한 테이크, 최근 것이 위">
+          <li className="takelist__head" aria-hidden="true"><span>S#</span><span>C#</span><span>T#</span><span>결과</span><span>메모</span><span /></li>
+          {latest.map((t) => (
+            <li key={t.id} className={`takelist__row${t.id === fresh ? " is-fresh" : ""}`}>
+              <SaveInput className="input takelist__num mono" inputMode="numeric" aria-label="씬 번호" value={t.scene_no} onFocus={(e) => e.currentTarget.select()} onSave={(v) => v.trim() && takes.update(t.id, { scene_no: v.trim() } as any).catch(() => toast("저장하지 못했어요."))} />
+              <SaveInput className="input takelist__num mono" inputMode="numeric" aria-label="컷 번호" value={t.cut_no} onFocus={(e) => e.currentTarget.select()} onSave={(v) => v.trim() && takes.update(t.id, { cut_no: v.trim() } as any).catch(() => toast("저장하지 못했어요."))} />
+              <SaveInput className="input takelist__num mono" inputMode="numeric" aria-label="테이크 번호" value={String(t.take_no)} onFocus={(e) => e.currentTarget.select()} onSave={(v) => num(v) > 0 && takes.update(t.id, { take_no: num(v) } as any).catch(() => toast("저장하지 못했어요."))} />
+              <button className={`takes__res stbtn stbtn--${(t.result || "none").toLowerCase()}`} aria-pressed={!!t.result} onClick={() => cycle(t)} aria-label="결과 바꾸기">{t.result || "–"}</button>
+              <SaveInput className="input takelist__memo" aria-label="메모" placeholder={hhmm(t.created_at)} value={t.memo} onSave={(v) => takes.update(t.id, { memo: v } as any).catch(() => toast("저장하지 못했어요."))} />
+              <Confirm label={`S#${t.scene_no} C#${t.cut_no} T${t.take_no} 지우기`} onYes={() => takes.remove(t.id).catch(() => toast("지우지 못했어요."))} />
+            </li>
+          ))}
+        </ol>
       )}
 
       <div className="print-area" aria-hidden="true" ref={printRef}>

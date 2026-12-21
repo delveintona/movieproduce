@@ -907,3 +907,16 @@ a.nb__name:focus-visible { outline: 2px solid var(--color-focus); outline-offset
   .slate__nums { gap: var(--space-2xs); }
   .counter__btn { width: 44px; height: 44px; }
 }
+.takelist { list-style: none; padding: 0; margin: 0; display: grid; }
+.takelist__head, .takelist__row { display: grid; grid-template-columns: 3.4em 3.4em 3.4em 4.6em minmax(0, 1fr) auto; gap: var(--space-2xs); align-items: center; padding: var(--space-3xs) 0; }
+.takelist__head { font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.takelist__head span { padding-left: 4px; }
+.takelist__row { border-bottom: var(--rule-hair) solid var(--color-rule); transition: background-color var(--dur-micro) var(--ease-out); }
+.takelist__row.is-fresh { background: color-mix(in oklab, var(--color-accent-soft) 55%, transparent); }
+.takelist__num { width: 100%; min-width: 0; padding-left: 4px; padding-right: 4px; text-align: center; font-weight: 600; }
+.takelist__memo { width: 100%; min-width: 0; }
+.takelist .takes__res { min-width: 0; width: 100%; }
+@media (max-width: 40rem) {
+  .takelist__head, .takelist__row { grid-template-columns: 2.6em 2.6em 2.6em 3.8em minmax(0, 1fr) auto; gap: 4px; }
+  .takelist .takes__res { font-size: var(--text-xs); padding: 0 2px; }
+}
