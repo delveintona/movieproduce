@@ -75,7 +75,7 @@ export default function TakeLog() {
       const [row] = await takes.insert({ scene_no: slate.s.trim(), cut_no: slate.c.trim(), take_no: slate.t, result: slate.result || "OK", memo: slate.memo.trim() } as any);
       if (row) setFresh(row.id);
       toast(`S#${slate.s} C#${slate.c} T${slate.t} 기록했어요.`);
-      setSlate({ t: slate.t + 1, result: "" });
+      setSlate({ t: slate.t + 1, result: "", memo: "" });
     } catch { toast("기록하지 못했어요. 인터넷 연결을 확인해 주세요."); }
     setBusy(false);
   };
@@ -122,7 +122,7 @@ export default function TakeLog() {
         <button className="btn btn--primary slate__go" onClick={confirm} disabled={busy || !ready}>
           <Icon name="check" size={22} /> 확정 <span className="mono">S#{slate.s} C#{slate.c} T{slate.t}</span>
         </button>
-        <p className="muted small">결과를 안 고르고 확정하면 OK로 들어가요. 확정하면 아래 표에 씬·컷·테이크 순서로 들어가고 테이크가 하나 올라가요. 방금 넣은 줄은 초록색이에요. 표의 숫자와 메모는 눌러서 고칠 수 있어요.</p>
+        <p className="muted small">결과를 안 고르고 확정하면 OK로 들어가고, 메모 칸은 비워져요. 확정하면 아래 표에 씬·컷·테이크 순서로 들어가고 테이크가 하나 올라가요. 방금 넣은 줄은 초록색이에요. 표의 숫자와 메모는 눌러서 고칠 수 있어요.</p>
       </section>
 
       {pinned && (
