@@ -71,7 +71,7 @@ export default function TakeLog() {
     if (!slate.s.trim() || !slate.c.trim() || slate.t < 1) return toast("씬, 컷, 테이크 번호를 확인해 주세요.");
     setBusy(true);
     try {
-      const [row] = await takes.insert({ scene_no: slate.s.trim(), cut_no: slate.c.trim(), take_no: slate.t, result: slate.result, memo: slate.memo.trim() } as any);
+      const [row] = await takes.insert({ scene_no: slate.s.trim(), cut_no: slate.c.trim(), take_no: slate.t, result: slate.result || "OK", memo: slate.memo.trim() } as any);
       if (row) setFresh(row.id);
       toast(`S#${slate.s} C#${slate.c} T${slate.t} 기록했어요.`);
       setSlate({ t: slate.t + 1, result: "" });
@@ -111,7 +111,7 @@ export default function TakeLog() {
           <Counter label="컷" value={slate.c} onChange={(v) => setSlate({ c: v })} onMinus={prevCut} onPlus={nextCut} />
           <Counter label="테이크" value={String(slate.t)} onChange={(v) => setSlate({ t: Math.max(1, num(v)) })} onMinus={() => setSlate({ t: Math.max(1, slate.t - 1) })} onPlus={() => setSlate({ t: slate.t + 1 })} numeric />
         </div>
-        <div className="slate__res" role="group" aria-label="결과 (안 골라도 돼요)">
+        <div className="slate__res" role="group" aria-label="결과 (안 고르면 OK)">
           {RESULTS.map((r) => <button key={r} className={`stbtn stbtn--${r.toLowerCase()}`} aria-pressed={slate.result === r} onClick={() => setSlate({ result: slate.result === r ? "" : r })}>{r}</button>)}
         </div>
         <label className="field">
@@ -121,7 +121,7 @@ export default function TakeLog() {
         <button className="btn btn--primary slate__go" onClick={confirm} disabled={busy || !ready}>
           <Icon name="check" size={22} /> 확정 <span className="mono">S#{slate.s} C#{slate.c} T{slate.t}</span>
         </button>
-        <p className="muted small">확정하면 바로 아래 표 맨 위에 들어가고 테이크가 하나 올라가요. 표의 숫자와 메모는 눌러서 고칠 수 있어요.</p>
+        <p className="muted small">결과를 안 고르고 확정하면 OK로 들어가요. 확정하면 바로 아래 표 맨 위에 들어가고 테이크가 하나 올라가요. 표의 숫자와 메모는 눌러서 고칠 수 있어요.</p>
       </section>
 
       {pinned && (
