@@ -939,3 +939,4 @@ a.nb__name:focus-visible { outline: 2px solid var(--color-focus); outline-offset
 .sheet__btns { justify-content: flex-end; }
 .sheet__btns .btn { min-height: 48px; min-width: 6em; }
 @media (min-width: 40rem) { .sheet { align-items: center; } .sheet__box { border-radius: var(--radius-card); } }
+.takelist__time { display: block; margin-top: 2px; font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }

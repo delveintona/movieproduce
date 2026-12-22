@@ -13,7 +13,11 @@ const num = (v: string) => parseInt(v, 10) || 0;
 /** "3" → "4", "12A" → "13": the number moves, a letter suffix is dropped. */
 const step = (v: string, d: number) => String(Math.max(1, num(v) + d));
 const dayOf = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
+/** "12/21 08:28", Seoul time. */
+const hhmm = (iso: string) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.month}/${p.day} ${p.hour}:${p.minute}`;
+};
 const byOrder = (a: Take, b: Take) => num(a.scene_no) - num(b.scene_no) || a.scene_no.localeCompare(b.scene_no) || num(a.cut_no) - num(b.cut_no) || a.cut_no.localeCompare(b.cut_no) || a.take_no - b.take_no || a.created_at.localeCompare(b.created_at);
 
 export default function TakeLog() {
@@ -164,7 +168,7 @@ export default function TakeLog() {
               <SaveInput className="input takelist__num mono" inputMode="numeric" aria-label="컷 번호" value={t.cut_no} onFocus={(e) => e.currentTarget.select()} onSave={(v) => v.trim() && takes.update(t.id, { cut_no: v.trim() } as any).catch(() => toast("저장하지 못했어요."))} />
               <SaveInput className="input takelist__num mono" inputMode="numeric" aria-label="테이크 번호" value={String(t.take_no)} onFocus={(e) => e.currentTarget.select()} onSave={(v) => num(v) > 0 && takes.update(t.id, { take_no: num(v) } as any).catch(() => toast("저장하지 못했어요."))} />
               <button className={`takes__res stbtn stbtn--${(t.result || "none").toLowerCase()}`} aria-pressed={!!t.result} onClick={() => cycle(t)} aria-label="결과 바꾸기">{t.result || "–"}</button>
-              <button type="button" className={`takelist__memo${t.memo ? "" : " is-empty"}`} onClick={() => setEditing(t)} aria-label={`메모 크게 보고 고치기: ${t.memo || "비어 있음"}`}>{t.memo || hhmm(t.created_at)}</button>
+              <button type="button" className={`takelist__memo${t.memo ? "" : " is-empty"}`} onClick={() => setEditing(t)} aria-label={`메모 크게 보고 고치기: ${t.memo || "비어 있음"}`}>{t.memo || <span className="muted">메모 없음</span>}<span className="takelist__time mono">{hhmm(t.created_at)}</span></button>
               <Confirm label={`S#${t.scene_no} C#${t.cut_no} T${t.take_no} 지우기`} onYes={() => takes.remove(t.id).catch(() => toast("지우지 못했어요."))} />
             </li>
           ))}
@@ -176,7 +180,7 @@ export default function TakeLog() {
       <div className="print-area" aria-hidden="true" ref={printRef}>
         <article className="paper">
           <table className="ps">
-            <colgroup><col style={{ width: "8%" }} /><col style={{ width: "8%" }} /><col style={{ width: "8%" }} /><col style={{ width: "10%" }} /><col /><col style={{ width: "10%" }} /></colgroup>
+            <colgroup><col style={{ width: "8%" }} /><col style={{ width: "8%" }} /><col style={{ width: "8%" }} /><col style={{ width: "10%" }} /><col /><col style={{ width: "15%" }} /></colgroup>
             <thead>
               <tr className="band"><th colSpan={6}>{project.name} 씬·컷·테이크표 ({title})</th></tr>
               <tr><th>S#</th><th>C#</th><th>T#</th><th>결과</th><th>메모</th><th>시각</th></tr>
