@@ -23,7 +23,8 @@ export default function TakeLog() {
   const [slate, setSlateRaw] = useState<Slate>({ s: "1", c: "1", t: 1, memo: "", result: "" });
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [day, setDay] = useState<string>("");
+  // Everything by default: a new day must never make yesterday's takes look gone.
+  const [day, setDay] = useState<string>("all");
   const printRef = useRef<HTMLDivElement>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
 
@@ -41,7 +42,6 @@ export default function TakeLog() {
   }, [takes.status, takes.rows, ready, store]);
 
   const days = useMemo(() => Array.from(new Set(takes.rows.map((t) => dayOf(t.created_at)))).sort().reverse(), [takes.rows]);
-  useEffect(() => { if (!day && days.length) setDay(days.includes(dayOf(new Date().toISOString())) ? dayOf(new Date().toISOString()) : "all"); }, [days, day]);
   const shown = useMemo(() => takes.rows.filter((t) => !day || day === "all" || dayOf(t.created_at) === day).sort(byOrder), [takes.rows, day]);
   const latest = shown; // already in scene, cut, take order
   const [fresh, setFresh] = useState("");
